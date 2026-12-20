@@ -15,7 +15,6 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="MaterialDesignThemes" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GarminApi.Core\GarminApi.Core.csproj" />
