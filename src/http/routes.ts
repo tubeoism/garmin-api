@@ -176,6 +176,22 @@ export async function handleRequest(
     return json(await buildDashboard(env.DB, readConfig(env).timeZone, days, syncOptions.now));
   }
 
+  if (path === "/v1/payloads") {
+    const source = url.searchParams.get("source") ?? "";
+    if (!/^[a-z_]{1,40}$/.test(source)) return error(400, "source is required (e.g. daily_summary, weight, sleep_detail)");
+    const q = readRange(url);
+    if (q instanceof Response) return q;
+    const res = await env.DB
+      .prepare(
+        `SELECT key, calendar_date, raw_json, fetched_at FROM payloads
+         WHERE source = ?1 AND (?2 IS NULL OR calendar_date >= ?2) AND (?3 IS NULL OR calendar_date <= ?3)
+         ORDER BY calendar_date DESC, key DESC LIMIT ?4`,
+      )
+      .bind(source, q.from, q.to, q.limit)
+      .all<Record<string, unknown>>();
+    return json({ items: stripRaw(res.results ?? [], true) });
+  }
+
   if (path === "/v1/sync/state") {
     const res = await env.DB.prepare("SELECT * FROM sync_state ORDER BY stream").all();
     return json({ items: res.results ?? [] });

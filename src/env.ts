@@ -16,4 +16,7 @@ export interface Env {
   OVERLAP_DAYS?: string;
   MAX_GARMIN_REQUESTS_PER_RUN?: string;
   MAX_FIT_PER_RUN?: string;
+  MAX_DETAIL_PER_RUN?: string;
+  SLEEP_DETAIL_DAYS?: string;
+  SPO2_DAYS?: string;
 }

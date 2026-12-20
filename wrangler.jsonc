@@ -5,8 +5,9 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
-  // Pull from Garmin every 4 hours (UTC). Each run resumes where the last one stopped.
-  "triggers": { "crons": ["17 */4 * * *"] },
+  // Pull from Garmin every hour at :17 (UTC). Each run resumes where the last one stopped,
+  // and a run with nothing new makes only a handful of calls.
+  "triggers": { "crons": ["17 * * * *"] },
 
   "d1_databases": [
     {
@@ -26,7 +27,10 @@
     "BACKFILL_DAYS": "90",
     "OVERLAP_DAYS": "3",
     "MAX_GARMIN_REQUESTS_PER_RUN": "40",
-    "MAX_FIT_PER_RUN": "5"
+    "MAX_FIT_PER_RUN": "5",
+    "MAX_DETAIL_PER_RUN": "8",
+    "SLEEP_DETAIL_DAYS": "30",
+    "SPO2_DAYS": "30"
   }
   // Secrets (never in this file): GARMIN_PERSONAL_API_KEY, ADMIN_TOKEN.
   // Set them with `npx wrangler secret put <NAME>`.

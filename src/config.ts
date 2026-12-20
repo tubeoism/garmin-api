@@ -11,6 +11,12 @@ export interface SyncConfig {
   maxRequestsPerRun: number;
   /** How many original activity files to download per run. */
   maxFitPerRun: number;
+  /** How many activity detail records to fetch per run. */
+  maxDetailPerRun: number;
+  /** How far back the per-night sleep detail reaches (one call per night). */
+  sleepDetailDays: number;
+  /** How far back the per-day SpO2 reaches (one call per day). */
+  spo2Days: number;
 }
 
 export const DEFAULT_BASE_URL = "https://personal.connectapi.garmin.com";
@@ -30,5 +36,8 @@ export function readConfig(env: Env): SyncConfig {
     overlapDays: intVar(env.OVERLAP_DAYS, 3, 1, 31),
     maxRequestsPerRun: intVar(env.MAX_GARMIN_REQUESTS_PER_RUN, 40, 2, 1000),
     maxFitPerRun: intVar(env.MAX_FIT_PER_RUN, 5, 0, 100),
+    maxDetailPerRun: intVar(env.MAX_DETAIL_PER_RUN, 8, 0, 100),
+    sleepDetailDays: intVar(env.SLEEP_DETAIL_DAYS, 30, 1, 3650),
+    spo2Days: intVar(env.SPO2_DAYS, 30, 1, 3650),
   };
 }

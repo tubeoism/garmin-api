@@ -17,6 +17,9 @@ const cfg: SyncConfig = {
   overlapDays: 3,
   maxRequestsPerRun: 40,
   maxFitPerRun: 5,
+  maxDetailPerRun: 8,
+  sleepDetailDays: 3,
+  spo2Days: 2,
 };
 
 function dataRoutes(overrides: Partial<Record<"activities" | "sleep" | "hrv" | "bb" | "file", Handler>> = {}) {
@@ -35,6 +38,56 @@ function env(db: FakeD1, extra: Partial<Env> = {}): Env {
 }
 
 describe("runSync", () => {
+  it("stores the extra endpoints as payloads, one item per day or id", async () => {
+    const db = migratedDb();
+    const g = fakeGarmin([
+      [/\/usersummary-service\/v2\/dailysummaries/, () => jsonResponse([
+        { calendarDate: "2026-12-19", totalSteps: 12000, restingHeartRate: 48 },
+        { calendarDate: "2026-12-20", totalSteps: 3000, restingHeartRate: 50 },
+      ])],
+      [/\/weight-service\//, () => jsonResponse({ dateWeightList: [
+        { samplePk: 11, date: 1797638400000, weight: 68200 },
+        { samplePk: 12, date: 1797638400000, weight: 68000 },
+      ], totalAverage: { weight: 68100 } })],
+      [/\/wellnessactivity-service\//, () => jsonResponse({ odd: "shape without dates" })],
+      [/\/fitnessage-service\//, () => jsonResponse({ chronologicalAge: 40, fitnessAge: 33.5 })],
+      [/\/heartRateZones/, () => jsonResponse([{ sport: "DEFAULT", zone1Floor: 100 }])],
+      [/\/userprofile-service\//, () => jsonResponse({ id: 1 })],
+      [/\/spo2acclimation\/2026-12-20/, () => jsonResponse({ averageSpO2: 96 })],
+      [/\/sleep-service\/sleep\/dailySleep$/, (c) => (c.query.get("date") === "2026-12-19" ? new Response("", { status: 404 }) : jsonResponse({ dailySleepDTO: { calendarDate: c.query.get("date") } }))],
+      [/\/activity-service\/activity\/21000000001$/, () => jsonResponse({ activityId: 21000000001, summaryDTO: { trainingLoad: 180 } })],
+      [/\/activity-service\/activity\/21000000002$/, () => new Response("", { status: 403 })],
+      ...dataRoutes(),
+    ]);
+    const report = await runSync(env(db), { trigger: "cron", now: NOW, fetchImpl: g.fetchImpl, config: cfg });
+    expect(report.status).toBe("ok");
+
+    const rows = (source: string) => db.rows<{ key: string; calendar_date: string | null }>(
+      "SELECT key, calendar_date FROM payloads WHERE source = ?1 ORDER BY key", source);
+    // The summary returns the same two days for each window; they are upserted, not duplicated.
+    expect(rows("daily_summary")).toEqual([
+      { key: "2026-12-19", calendar_date: "2026-12-19" },
+      { key: "2026-12-20", calendar_date: "2026-12-20" },
+    ]);
+    expect(rows("weight").map((r) => r.key)).toEqual(["2026-12-19#11", "2026-12-19#12"]);
+    // A shape with no dates is kept whole under its window.
+    expect(rows("wellness_activity").map((r) => r.key)).toEqual(["2026-11-11..2026-12-11", "2026-12-12..2026-12-20"]);
+    expect(rows("fitness_age")).toEqual([{ key: "2026-12-20", calendar_date: "2026-12-20" }]);
+    expect(rows("heart_rate_zones")).toEqual([{ key: "latest", calendar_date: "2026-12-20" }]);
+    // SpO2 for 19/12 was missing (404): counted as empty, not as an error.
+    expect(rows("spo2").map((r) => r.key)).toEqual(["2026-12-20"]);
+    expect(rows("sleep_detail").map((r) => r.key)).toEqual(["2026-12-18", "2026-12-20"]);
+    expect(rows("activity_detail").map((r) => r.key)).toEqual(["21000000001", "21000000002"]);
+    expect(report.details).toEqual({ stored: 2, pending: 0 });
+    const refused = db.rows<{ raw_json: string }>("SELECT raw_json FROM payloads WHERE key = '21000000002'")[0];
+    expect(JSON.parse(refused!.raw_json)).toEqual({ unavailable: 403 });
+
+    // Snapshots and today-only streams are not fetched again the same day.
+    const g2 = fakeGarmin(dataRoutes());
+    await runSync(env(db), { trigger: "cron", now: NOW, fetchImpl: g2.fetchImpl, config: cfg });
+    expect(g2.calls.some((c) => /heartRateZones|userprofile|fitnessage|^\/activity-service/.test(c.path))).toBe(false);
+  });
+
   it("backfills every stream in windows and records where it stopped", async () => {
     const db = migratedDb();
     const g = fakeGarmin(dataRoutes());
@@ -43,7 +96,7 @@ describe("runSync", () => {
     expect(report.status).toBe("ok");
     expect(report.today).toBe("2026-12-20");
     // 40 days back from 2026-12-20 starts 2026-11-11: two windows of up to 31 days.
-    const sleepCalls = g.calls.filter((c) => c.path.includes("sleep-service"));
+    const sleepCalls = g.calls.filter((c) => c.path.endsWith("dailySleepSummariesByDate"));
     expect(sleepCalls.map((c) => [c.query.get("startDate"), c.query.get("endDate")])).toEqual([
       ["2026-11-11", "2026-12-11"],
       ["2026-12-12", "2026-12-20"],
@@ -51,12 +104,12 @@ describe("runSync", () => {
     expect(g.calls.find((c) => c.path.includes("hrv-service"))?.path).toBe(
       "/hrv-service/hrv/daily/2026-11-11/2026-12-11",
     );
-    expect(db.rows("SELECT stream, synced_through FROM sync_state ORDER BY stream")).toEqual([
-      { stream: "activities", synced_through: "2026-12-20" },
-      { stream: "body_battery", synced_through: "2026-12-20" },
-      { stream: "hrv", synced_through: "2026-12-20" },
-      { stream: "sleep", synced_through: "2026-12-20" },
+    const state = db.rows<{ stream: string; synced_through: string }>("SELECT stream, synced_through FROM sync_state ORDER BY stream");
+    expect(state.map((r) => r.stream)).toEqual([
+      "activities", "body_battery", "daily_summary", "fitness_age", "heart_rate_zones", "hrv", "sleep",
+      "sleep_detail", "spo2", "user_profile", "weight", "wellness_activity",
     ]);
+    expect(new Set(state.map((r) => r.synced_through))).toEqual(new Set(["2026-12-20"]));
     expect(db.rows("SELECT COUNT(*) AS n FROM activities")[0]).toEqual({ n: 2 });
     expect(db.rows("SELECT COUNT(*) AS n FROM sleep_daily")[0]).toEqual({ n: 2 });
     // No R2 bucket: files stay pending and nothing is downloaded.

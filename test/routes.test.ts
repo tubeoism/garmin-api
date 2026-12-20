@@ -80,6 +80,18 @@ describe("HTTP routes", () => {
     expect((await handleRequest(get("/v1/activities/2/file"), env)).status).toBe(404);
   });
 
+  it("lists raw payloads of one source", async () => {
+    const { db, env } = setup();
+    db.sqlite.exec(`INSERT INTO payloads (source, key, calendar_date, raw_json, fetched_at) VALUES
+      ('daily_summary', '2026-12-19', '2026-12-19', '{"totalSteps":12000}', 'x'),
+      ('weight', '2026-12-19#1', '2026-12-19', '{"weight":68000}', 'x')`);
+    const body = (await (await handleRequest(get("/v1/payloads?source=daily_summary"), env)).json()) as {
+      items: Array<{ key: string; raw: unknown }>;
+    };
+    expect(body.items).toEqual([{ key: "2026-12-19", calendar_date: "2026-12-19", fetched_at: "x", raw: { totalSteps: 12000 } }]);
+    expect((await handleRequest(get("/v1/payloads?source=x;drop"), env)).status).toBe(400);
+  });
+
   it("runs a manual sync on POST /sync only", async () => {
     const { env } = setup({ GARMIN_PERSONAL_API_KEY: "test-key" });
     expect((await handleRequest(get("/sync"), env)).status).toBe(405);
@@ -88,7 +100,8 @@ describe("HTTP routes", () => {
     const res = await handleRequest(req, env, { fetchImpl: g.fetchImpl, now: new Date("2026-12-20T03:00:00Z") });
     expect(res.status).toBe(200);
     const report = (await res.json()) as { status: string };
-    expect(report.status).toBe("ok");
+    // 90 days of per-day streams need more calls than one run allows, so the first run is partial.
+    expect(["ok", "partial"]).toContain(report.status);
     const runs = (await (await handleRequest(get("/v1/sync/runs"), env)).json()) as { items: Array<{ trigger: string }> };
     expect(runs.items[0]?.trigger).toBe("manual");
   });
