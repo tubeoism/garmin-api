@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
 import { handleRequest } from "../src/http/routes";
-import { activityItem, buildActivities, buildRecovery, nightFrom, rangeFor } from "../src/http/sections";
+import { activityItem, buildActivities, buildBody, buildDaily, buildRecovery, dayFrom, nightFrom, overviewExtra, rangeFor } from "../src/http/sections";
 import { asD1, migratedDb } from "./helpers/d1";
 
 const NOW = new Date("2026-12-20T03:00:00Z");
@@ -69,6 +69,44 @@ describe("section builders", () => {
     expect(d.nights).toHaveLength(1);
     expect(d.hrv[0]).toMatchObject({ lastNight: 60, balancedLow: 56, balancedHigh: 71 });
     expect(d.bodyBattery[0]).toEqual({ date: "2026-12-19", charged: 60, drained: 70, highest: 90, lowest: 20 });
+  });
+
+  it("builds the daily page from the daily summary and SpO2 payloads", async () => {
+    const DAY = {
+      calendarDate: "2026-12-18", movement: { steps: { goal: 10000, value: 14126, distanceInMeters: 11800 }, floorsAscended: { value: 7 } },
+      calories: { burnedResting: 1822, burnedActive: 900, burnedTotal: 2722 }, heartRate: { minValue: 50, maxValue: 170, restingValue: 52 },
+      intensityMinutes: { goal: 500, moderate: 30, vigorous: 20 },
+      stress: { avgLevel: 31, maxLevel: 90, totalDurationInMillis: 86000000, restDurationInMillis: 3600000, lowStressDurationInMillis: 1800000, mediumStressDurationInMillis: 600000, highStressDurationInMillis: 0 },
+      respiration: { avgValue: 17, minValue: 10, maxValue: 30 }, bodyBattery: { minValue: 5, maxValue: 80 }, hydration: { goalInFractionalMl: 2500, consumedInFractionalMl: 0 },
+    };
+    expect(dayFrom("2026-12-16", { stress: { avgLevel: -1, totalDurationInMillis: 0 } }, null)).toMatchObject({ stressAvg: null, stressMin: null, steps: null });
+    const db = seeded();
+    const ins = db.sqlite.prepare("INSERT INTO payloads (source, key, calendar_date, raw_json, fetched_at) VALUES (?, ?, ?, ?, 'x')");
+    ins.run("daily_summary", "2026-12-18", "2026-12-18", JSON.stringify(DAY));
+    ins.run("daily_summary", "2026-12-14..2026-12-15", "2026-12-14", JSON.stringify({ whole: true })); // a window that could not be split is skipped
+    ins.run("spo2", "2026-12-18", "2026-12-18", JSON.stringify({ averageSpO2: 96, lowestSpO2: 89, avgSleepSpO2: 95 }));
+    ins.run("weight", "2026-12-09", "2026-12-09", JSON.stringify({ latestWeight: { weight: 65800 }, allWeightMetrics: [{ calendarDate: "2026-12-09", weight: 65800, bmi: 24.17, bodyFat: null }] }));
+    const d = await buildDaily(asD1(db), rangeFor(TZ, 30, NOW));
+    expect(d.days).toHaveLength(1);
+    expect(d.days[0]).toMatchObject({ steps: 14126, distanceKm: 11.8, restingHr: 52, stressAvg: 31, stressMin: [60, 30, 10, 0], spo2Avg: 96, spo2Sleep: 95 });
+    expect(d.weeklyIntensity.find((w) => w.weekStart === "2026-12-14")).toEqual({ weekStart: "2026-12-14", moderate: 30, vigorous: 20, total: 70 });
+    expect(d.intensityGoal).toBe(500);
+    const ex = await overviewExtra(asD1(db), rangeFor(TZ, 30, NOW));
+    expect(ex).toMatchObject({ vo2max: { date: "2026-12-19", value: 50 }, steps7d: 14126, restingHr: { date: "2026-12-18", value: 52 }, weight: { date: "2026-12-09", kg: 65.8 } });
+  });
+
+  it("builds the body page, including zone lists", async () => {
+    const db = seeded();
+    const ins = db.sqlite.prepare("INSERT INTO payloads (source, key, calendar_date, raw_json, fetched_at) VALUES (?, ?, ?, ?, 'x')");
+    ins.run("weight", "2026-12-09", "2026-12-09", JSON.stringify({ allWeightMetrics: [{ calendarDate: "2026-12-09", weight: 65800, bmi: 24.17 }] }));
+    ins.run("fitness_age", "2026-12-20", "2026-12-20", JSON.stringify({ chronologicalAge: 40, fitnessAge: 36.82, achievableFitnessAge: 34.5, components: { rhr: { value: 52 }, bmi: { value: 24.2, targetValue: 21.3, potentialAge: 36.98 } } }));
+    ins.run("heart_rate_zones", "latest", "2026-12-20", JSON.stringify([{ sport: "RUNNING", trainingMethod: "HR_MAX", maxHeartRateUsed: 183, restingHeartRateUsed: 50, lactateThresholdHeartRateUsed: 167, zone1Floor: 92, zone2Floor: 110, zone3Floor: 128, zone4Floor: 146, zone5Floor: 165 }]));
+    const d = await buildBody(asD1(db), rangeFor(TZ, 30, NOW));
+    expect(d.weights).toEqual([{ date: "2026-12-09", kg: 65.8, bmi: 24.2, bodyFatPct: null, muscleKg: null, bodyWaterPct: null, boneKg: null, visceralFat: null }]);
+    expect(d.fitnessAge).toEqual([{ date: "2026-12-20", fitnessAge: 36.8, chronologicalAge: 40, achievable: 34.5 }]);
+    expect(d.fitnessComponents).toContainEqual({ key: "bmi", value: 24.2, target: 21.3, potentialAge: 37 });
+    expect(d.vo2max).toEqual([{ date: "2026-12-19", value: 50 }]);
+    expect(d.zones).toEqual([{ sport: "RUNNING", method: "HR_MAX", maxHr: 183, restingHr: 50, lthr: 167, floors: [92, 110, 128, 146, 165] }]);
   });
 
   it("serves sections behind the token and rejects unknown names", async () => {

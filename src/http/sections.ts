@@ -483,7 +483,7 @@ export async function buildBody(db: D1Database, range: Range): Promise<BodySecti
     if (v !== null && isRun(str(obj(raw.activityType)?.typeKey))) vo2ByDay.set(r.d, v);
   }
 
-  const zoneList = zones.at(-1)?.raw;
+  const zoneList = zones.at(-1)?.value;
   return {
     range,
     weights: weightItems,
@@ -569,7 +569,8 @@ export async function lastSync(db: D1Database): Promise<{ finishedAt: string | n
 }
 
 /** Payload rows of one source inside the range, oldest first, parsed. */
-export async function payloadRows(db: D1Database, source: string, range: Range | null): Promise<Array<{ key: string; date: string | null; raw: Json }>> {
+/** `raw` is the payload when it is an object; `value` is the payload whatever its shape (some endpoints answer with a list). */
+export async function payloadRows(db: D1Database, source: string, range: Range | null): Promise<Array<{ key: string; date: string | null; raw: Json; value: unknown }>> {
   const res = await db
     .prepare(
       `SELECT key, calendar_date, raw_json FROM payloads
@@ -578,7 +579,15 @@ export async function payloadRows(db: D1Database, source: string, range: Range |
     )
     .bind(source, range?.from ?? null, range?.to ?? null)
     .all<{ key: string; calendar_date: string | null; raw_json: string }>();
-  return (res.results ?? []).map((r) => ({ key: r.key, date: r.calendar_date, raw: parse(r.raw_json) }));
+  return (res.results ?? []).map((r) => {
+    let value: unknown = null;
+    try {
+      value = JSON.parse(r.raw_json);
+    } catch {
+      value = null;
+    }
+    return { key: r.key, date: r.calendar_date, raw: obj(value) ?? {}, value };
+  });
 }
 
 type Builder = (db: D1Database, range: Range) => Promise<object>;

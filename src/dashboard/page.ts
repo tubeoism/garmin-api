@@ -180,7 +180,7 @@ td.num, th.num { text-align: right; }
     var hi = o.yMax !== undefined ? o.yMax : (v.length ? Math.max.apply(null, v) : 1);
     if (o.zero !== false && o.yMin === undefined) lo = Math.min(0, lo);
     if (hi <= lo) hi = lo + 1;
-    var step = niceStep((hi - lo) / 4);
+    var step = o.yStep || niceStep((hi - lo) / 4);
     if (o.yMin === undefined) lo = Math.floor(lo / step) * step;
     if (o.yMax === undefined) hi = Math.ceil(hi / step) * step;
     return { lo: lo, hi: hi, step: step };
@@ -204,7 +204,7 @@ td.num, th.num { text-align: right; }
    *       yFmt(v), yMin, yMax, zero, band: {lo: [..], hi: [..]}, wide, refLine: {value, label} }
    */
   function plot(box, tip, o) {
-    var W = o.wide ? 1100 : 560, H = o.wide ? 240 : 220, PAD = { l: 44, r: o.kind === "line" && o.series.length > 1 ? 58 : 12, t: 12, b: 24 };
+    var W = o.wide ? 1100 : o.small ? 380 : 560, H = o.wide ? 240 : o.small ? 190 : 220, PAD = { l: 44, r: o.kind === "line" && o.series.length > 1 ? 58 : 12, t: 12, b: 24 };
     var svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": o.title || "" });
     var iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b, n = o.labels.length;
     var all = [];
@@ -223,7 +223,7 @@ td.num, th.num { text-align: right; }
       g.appendChild(s("line", { class: Math.abs(v - d.lo) < 1e-9 ? "baseline" : "gridline", x1: PAD.l, x2: W - PAD.r, y1: y, y2: y }));
       var tt = s("text", { x: PAD.l - 6, y: y + 4, "text-anchor": "end" }); tt.textContent = yFmt(v); g.appendChild(tt);
     }
-    var maxLabels = o.wide ? 12 : 7, stepL = Math.max(1, Math.ceil(n / maxLabels));
+    var maxLabels = o.wide ? 12 : o.small ? 5 : 7, stepL = Math.max(1, Math.ceil(n / maxLabels));
     for (var k = 0; k < n; k += stepL) { var tx = s("text", { x: xAt(k), y: H - 6, "text-anchor": "middle" }); tx.textContent = o.labels[k]; g.appendChild(tx); }
     svg.appendChild(g);
     if (o.band) {
@@ -239,10 +239,12 @@ td.num, th.num { text-align: right; }
       p += "L" + idx.slice().reverse().map(function (i) { return xAt(i).toFixed(1) + "," + yAt(o.band.lo[i]).toFixed(1); }).join("L") + "Z";
       svg.appendChild(s("path", { d: p, fill: css("--band") }));
     }
+    var refLabel = null;
     if (o.refLine) {
       var ry = yAt(o.refLine.value);
       svg.appendChild(s("line", { x1: PAD.l, x2: W - PAD.r, y1: ry, y2: ry, stroke: css("--text-secondary"), "stroke-dasharray": "4 4", "stroke-width": 1 }));
-      var rl = s("text", { x: W - PAD.r, y: ry - 4, "text-anchor": "end", class: "endlabel" }); rl.textContent = o.refLine.label; svg.appendChild(rl);
+      var rl = s("text", { x: W - PAD.r - 2, y: ry - 5, "text-anchor": "end", class: "endlabel", stroke: css("--surface-1"), "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round" }); rl.textContent = o.refLine.label;
+      refLabel = rl;
     }
     var surface = css("--surface-1"), topY = [];
     if (o.kind === "bar") {
@@ -284,6 +286,7 @@ td.num, th.num { text-align: right; }
         ends.forEach(function (lp) { var te = s("text", { x: W - PAD.r + 6, y: lp.p.y + 4, class: "endlabel" }); te.textContent = lp.se.short || lp.se.name; svg.appendChild(te); });
       }
     }
+    if (refLabel) svg.appendChild(refLabel);
     var cross = s("line", { y1: PAD.t, y2: PAD.t + ih, stroke: css("--text-secondary"), "stroke-opacity": 0.5, visibility: "hidden" });
     svg.appendChild(cross);
     var dots = o.kind === "line" ? o.series.map(function (se) { var c = s("circle", { r: 4, fill: se.color, stroke: surface, "stroke-width": 2, visibility: "hidden" }); svg.appendChild(c); return c; }) : [];
@@ -437,7 +440,7 @@ td.num, th.num { text-align: right; }
         head: ["Ngày", "Cao nhất", "Thấp nhất"], rows: bb.slice().reverse().map(function (x) { return [shortDate(x.date), fmt(x.highest, 0), fmt(x.lowest, 0)]; }) }),
     ]));
     view.appendChild(tableCard("Hoạt động gần đây", ["Ngày", "Loại", "Tên", "km", "Phút", "Nhịp tim TB", "Leo (m)"],
-      d.recent.map(function (a) { return [shortDate(a.date), typeName(a.type), a.name || "", fmt(a.km, 2), fmt(a.durationMin, 0), fmt(a.avgHr, 0), fmt(a.elevationM, 0)]; }), 3,
+      d.recent.map(function (a) { return [shortDate(a.date), typeName(a.type), a.name || "", a.km ? fmt(a.km, 2) : "–", fmt(a.durationMin, 0), fmt(a.avgHr, 0), fmt(a.elevationM, 0)]; }), 3,
       d.byType.map(function (x) { return typeName(x.type) + " " + x.count; }).join(" · ")));
   }
 
@@ -480,7 +483,7 @@ td.num, th.num { text-align: right; }
 
     var rl = runs.map(function (a) { return shortDate(a.date); });
     function dyn(title, key, unit, digits) {
-      return chartCard({ title: title, plot: { kind: "line", zero: false, labels: rl, series: [{ name: title, color: color(1), values: runs.map(function (a) { return a[key]; }) }],
+      return chartCard({ title: title, plot: { kind: "line", small: true, zero: false, labels: rl, series: [{ name: title, color: color(1), values: runs.map(function (a) { return a[key]; }) }],
         tipAt: function (i) { return [shortDate(runs[i].date) + " · " + fmt(runs[i].km, 1) + " km", fmt(runs[i][key], digits) + " " + unit]; } },
         head: ["Ngày", unit], rows: runs.filter(function (a) { return isNum(a[key]); }).reverse().map(function (a) { return [shortDate(a.date), fmt(a[key], digits)]; }) });
     }
@@ -506,7 +509,7 @@ td.num, th.num { text-align: right; }
 
     view.appendChild(tableCard("Tất cả hoạt động", ["Ngày", "Loại", "Tên", "km", "Thời gian", "Pace", "Nhịp tim TB", "Tối đa", "Nhịp bước", "Leo (m)", "kcal", "TE hiếu khí", "TE yếm khí", "Mục tiêu", "Body Battery", "Nhiệt độ"],
       acts.map(function (a) {
-        return [shortDate(a.date), typeName(a.type), a.name || "", fmt(a.km, 2), mmss(a.durationS), a.paceSPerKm ? mmss(a.paceSPerKm) : "–", fmt(a.avgHr, 0), fmt(a.maxHr, 0), fmt(a.cadence, 0), fmt(a.elevGainM, 0), fmt(a.kcal, 0),
+        return [shortDate(a.date), typeName(a.type), a.name || "", a.km ? fmt(a.km, 2) : "–", mmss(a.durationS), a.paceSPerKm ? mmss(a.paceSPerKm) : "–", fmt(a.avgHr, 0), fmt(a.maxHr, 0), fmt(a.cadence, 0), fmt(a.elevGainM, 0), fmt(a.kcal, 0),
           fmt(a.aerobicTE, 1), fmt(a.anaerobicTE, 1), a.teLabel ? teName(a.teLabel) : "–", isNum(a.bodyBattery) ? (a.bodyBattery > 0 ? "+" : "") + a.bodyBattery : "–",
           isNum(a.tempMin) ? fmt(a.tempMin, 0) + "–" + fmt(a.tempMax, 0) + "°C" : "–"];
       }), 3));
@@ -540,7 +543,7 @@ td.num, th.num { text-align: right; }
         tipAt: function (i) { return [shortDate(nt[i].date), "Điểm " + fmt(nt[i].score, 0) + (nt[i].quality ? " · " + (QUAL_VI[nt[i].quality] || nt[i].quality) : "")]; } },
         head: ["Ngày", "Điểm"], rows: nt.slice().reverse().map(function (n) { return [shortDate(n.date), fmt(n.score, 0)]; }) }),
       chartCard({ title: "Giờ đi ngủ và thức dậy", legend: [{ name: "Đi ngủ", color: color(1), line: true }, { name: "Thức dậy", color: color(2), line: true }],
-        plot: { kind: "line", zero: false, labels: nl, yFmt: clockH, series: [
+        plot: { kind: "line", zero: false, yStep: 2, labels: nl, yFmt: clockH, series: [
           { name: "Đi ngủ", short: "Đi ngủ", color: color(1), values: nt.map(function (n) { return clockValue(n.bedtime, true); }) },
           { name: "Thức dậy", short: "Dậy", color: color(2), values: nt.map(function (n) { var w = clockValue(n.wake, false); return isNum(w) ? w + 24 : null; }) }],
           tipAt: function (i) { return [shortDate(nt[i].date), { color: color(1), text: "Đi ngủ " + (nt[i].bedtime || "–") }, { color: color(2), text: "Thức dậy " + (nt[i].wake || "–") }]; } },
@@ -553,13 +556,13 @@ td.num, th.num { text-align: right; }
           tipAt: function (i) { var x = hv[i]; return [shortDate(x.date), { color: color(1), text: "Đêm qua " + fmt(x.lastNight, 0) + " ms" }, { color: color(2), text: "TB 7 ngày " + fmt(x.weeklyAvg, 0) + " ms" }, "Cân bằng " + fmt(x.balancedLow, 0) + "–" + fmt(x.balancedHigh, 0) + " · " + hrvStatus(x.status)[0]]; } },
         head: ["Ngày", "Đêm qua", "TB 7 ngày", "Cao nhất 5 phút", "Vùng cân bằng", "Trạng thái"],
         rows: hv.slice().reverse().map(function (x) { return [shortDate(x.date), fmt(x.lastNight, 0), fmt(x.weeklyAvg, 0), fmt(x.high5, 0), isNum(x.balancedLow) ? fmt(x.balancedLow, 0) + "–" + fmt(x.balancedHigh, 0) : "–", hrvStatus(x.status)[0]]; }) }),
-      chartCard({ title: "Body Battery: nạp và tiêu hao mỗi ngày", legend: [{ name: "Nạp vào", color: color(1) }, { name: "Tiêu hao", color: color(2) }],
-        plot: { kind: "bar", labels: bb.map(function (x) { return shortDate(x.date); }), series: [{ name: "Nạp vào", color: color(1), values: bb.map(function (x) { return x.charged; }) }, { name: "Tiêu hao", color: color(2), values: bb.map(function (x) { return x.drained; }) }],
+      chartCard({ title: "Body Battery: nạp và tiêu hao mỗi ngày", legend: [{ name: "Nạp vào", color: color(1), line: true }, { name: "Tiêu hao", color: color(2), line: true }],
+        plot: { kind: "line", labels: bb.map(function (x) { return shortDate(x.date); }), series: [{ name: "Nạp vào", short: "Nạp", color: color(1), values: bb.map(function (x) { return x.charged; }) }, { name: "Tiêu hao", short: "Tiêu hao", color: color(2), values: bb.map(function (x) { return x.drained; }) }],
           tipAt: function (i) { var x = bb[i]; return [shortDate(x.date), { color: color(1), text: "Nạp " + fmt(x.charged, 0) }, { color: color(2), text: "Tiêu hao " + fmt(x.drained, 0) }, "Cao " + fmt(x.highest, 0) + " · thấp " + fmt(x.lowest, 0)]; } },
         head: ["Ngày", "Nạp", "Tiêu hao", "Cao nhất", "Thấp nhất"], rows: bb.slice().reverse().map(function (x) { return [shortDate(x.date), fmt(x.charged, 0), fmt(x.drained, 0), fmt(x.highest, 0), fmt(x.lowest, 0)]; }) }),
     ]));
     function nightLine(title, key, unit, digits, extra) {
-      return chartCard({ title: title, plot: { kind: "line", zero: false, labels: nl, series: [{ name: title, color: color(1), values: nt.map(function (n) { return n[key]; }) }],
+      return chartCard({ title: title, plot: { kind: "line", small: true, zero: false, labels: nl, series: [{ name: title, color: color(1), values: nt.map(function (n) { return n[key]; }) }],
         tipAt: function (i) { return [shortDate(nt[i].date), fmt(nt[i][key], digits) + " " + unit].concat(extra ? [extra(nt[i])] : []); } },
         head: ["Ngày", unit], rows: nt.filter(function (n) { return isNum(n[key]); }).reverse().map(function (n) { return [shortDate(n.date), fmt(n[key], digits)]; }) });
     }
