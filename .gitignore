@@ -9,3 +9,9 @@ node_modules/
 *.zip
 data/
 coverage/
+# .NET desktop client
+desktop/**/bin/
+desktop/**/obj/
+desktop/**/TestResults/
+*.user
+.vs/
