@@ -39,8 +39,8 @@ class FakeStatement {
     return { success: true, meta: { changes: Number(info.changes) } };
   }
 
-  runSync(): void {
-    this.stmt().run(...this.params);
+  runSync(): number {
+    return Number(this.stmt().run(...this.params).changes);
   }
 }
 
@@ -54,13 +54,13 @@ export class FakeD1 {
   async batch(statements: FakeStatement[]): Promise<unknown[]> {
     this.sqlite.exec("BEGIN");
     try {
-      for (const s of statements) s.runSync();
+      const results = statements.map((s) => ({ success: true, meta: { changes: s.runSync() } }));
       this.sqlite.exec("COMMIT");
+      return results;
     } catch (err) {
       this.sqlite.exec("ROLLBACK");
       throw err;
     }
-    return statements.map(() => ({ success: true }));
   }
 
   async exec(sql: string): Promise<void> {
