@@ -7,18 +7,6 @@ namespace GarminApi.Desktop.Services;
 /// <summary>Builds LiveCharts series and axes in the app's palette, rebuilt when the theme changes.</summary>
 public static class Charts
 {
-    /// <summary>WPF listens to this for bindings to the static paints below, so they follow theme changes.</summary>
-    public static event EventHandler<System.ComponentModel.PropertyChangedEventArgs>? StaticPropertyChanged;
-
-    static Charts()
-    {
-        ThemeService.Changed += () =>
-        {
-            foreach (var name in new[] { nameof(LegendText), nameof(TooltipText), nameof(TooltipBackground) })
-                StaticPropertyChanged?.Invoke(null, new System.ComponentModel.PropertyChangedEventArgs(name));
-        };
-    }
-
     public static Axis[] DateAxis(IReadOnlyList<string> labels) =>
     [
         new Axis

@@ -11,6 +11,14 @@ namespace GarminApi.Desktop.ViewModels;
 
 public sealed record Tile(PackIconKind Icon, string Label, string Value, string Detail);
 
+/// <summary>Fresh legend and tooltip paints in the current theme's colours.</summary>
+public sealed class ChartLook
+{
+    public LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint LegendText { get; } = Charts.LegendText;
+    public LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint TooltipText { get; } = Charts.TooltipText;
+    public LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint TooltipBackground { get; } = Charts.TooltipBackground;
+}
+
 public sealed record RecentActivity(string Date, string Type, string Name, string Distance, string Duration, string HeartRate, string Elevation);
 
 public sealed partial class OverviewViewModel : PageViewModel
@@ -31,6 +39,13 @@ public sealed partial class OverviewViewModel : PageViewModel
 
     public ObservableCollection<Tile> Tiles { get; } = [];
     public ObservableCollection<RecentActivity> Recent { get; } = [];
+
+    // Legend and tooltip colours, one set per chart (LiveCharts paints are not shared between charts),
+    // replaced when the theme changes.
+    [ObservableProperty] private ChartLook _runLook = new();
+    [ObservableProperty] private ChartLook _sleepLook = new();
+    [ObservableProperty] private ChartLook _hrvLook = new();
+    [ObservableProperty] private ChartLook _bbLook = new();
 
     [ObservableProperty] private ISeries[] _runSeries = [];
     [ObservableProperty] private Axis[] _runX = [];
@@ -99,6 +114,10 @@ public sealed partial class OverviewViewModel : PageViewModel
     /// <summary>Charts are rebuilt from the last data whenever the theme changes, so their colours follow it.</summary>
     private void BuildCharts()
     {
+        RunLook = new ChartLook();
+        SleepLook = new ChartLook();
+        HrvLook = new ChartLook();
+        BbLook = new ChartLook();
         if (_data is not JsonObject d) return;
 
         var weeks = (d["weeklyRuns"] as JsonArray ?? []).OfType<JsonObject>().ToList();

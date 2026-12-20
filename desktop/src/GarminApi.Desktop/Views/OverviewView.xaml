@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:local="clr-namespace:GarminApi.Desktop"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
-             xmlns:services="clr-namespace:GarminApi.Desktop.Services">
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -88,8 +87,8 @@
             <StackPanel>
               <TextBlock Text="Km chạy mỗi tuần" Style="{StaticResource SectionTitle}" />
               <lvc:CartesianChart Height="220" Series="{Binding RunSeries}" XAxes="{Binding RunX}" YAxes="{Binding RunY}"
-                                  TooltipPosition="Top" TooltipTextPaint="{Binding (services:Charts.TooltipText)}"
-                                  TooltipBackgroundPaint="{Binding (services:Charts.TooltipBackground)}"
+                                  TooltipPosition="Top" TooltipTextPaint="{Binding RunLook.TooltipText}"
+                                  TooltipBackgroundPaint="{Binding RunLook.TooltipBackground}"
                                   AutomationProperties.Name="Biểu đồ km chạy mỗi tuần" />
             </StackPanel>
           </materialDesign:Card>
@@ -97,9 +96,9 @@
             <StackPanel>
               <TextBlock Text="Giấc ngủ" Style="{StaticResource SectionTitle}" />
               <lvc:CartesianChart Height="220" Series="{Binding SleepSeries}" XAxes="{Binding SleepX}" YAxes="{Binding SleepY}"
-                                  LegendPosition="Bottom" LegendTextPaint="{Binding (services:Charts.LegendText)}"
-                                  TooltipPosition="Top" TooltipTextPaint="{Binding (services:Charts.TooltipText)}"
-                                  TooltipBackgroundPaint="{Binding (services:Charts.TooltipBackground)}"
+                                  LegendPosition="Bottom" LegendTextPaint="{Binding SleepLook.LegendText}"
+                                  TooltipPosition="Top" TooltipTextPaint="{Binding SleepLook.TooltipText}"
+                                  TooltipBackgroundPaint="{Binding SleepLook.TooltipBackground}"
                                   AutomationProperties.Name="Biểu đồ giấc ngủ" />
             </StackPanel>
           </materialDesign:Card>
@@ -107,9 +106,9 @@
             <StackPanel>
               <TextBlock Text="HRV" Style="{StaticResource SectionTitle}" />
               <lvc:CartesianChart Height="220" Series="{Binding HrvSeries}" XAxes="{Binding HrvX}" YAxes="{Binding HrvY}"
-                                  LegendPosition="Bottom" LegendTextPaint="{Binding (services:Charts.LegendText)}"
-                                  TooltipPosition="Top" TooltipTextPaint="{Binding (services:Charts.TooltipText)}"
-                                  TooltipBackgroundPaint="{Binding (services:Charts.TooltipBackground)}"
+                                  LegendPosition="Bottom" LegendTextPaint="{Binding HrvLook.LegendText}"
+                                  TooltipPosition="Top" TooltipTextPaint="{Binding HrvLook.TooltipText}"
+                                  TooltipBackgroundPaint="{Binding HrvLook.TooltipBackground}"
                                   AutomationProperties.Name="Biểu đồ HRV" />
             </StackPanel>
           </materialDesign:Card>
@@ -117,9 +116,9 @@
             <StackPanel>
               <TextBlock Text="Body Battery" Style="{StaticResource SectionTitle}" />
               <lvc:CartesianChart Height="220" Series="{Binding BbSeries}" XAxes="{Binding BbX}" YAxes="{Binding BbY}"
-                                  LegendPosition="Bottom" LegendTextPaint="{Binding (services:Charts.LegendText)}"
-                                  TooltipPosition="Top" TooltipTextPaint="{Binding (services:Charts.TooltipText)}"
-                                  TooltipBackgroundPaint="{Binding (services:Charts.TooltipBackground)}"
+                                  LegendPosition="Bottom" LegendTextPaint="{Binding BbLook.LegendText}"
+                                  TooltipPosition="Top" TooltipTextPaint="{Binding BbLook.TooltipText}"
+                                  TooltipBackgroundPaint="{Binding BbLook.TooltipBackground}"
                                   AutomationProperties.Name="Biểu đồ Body Battery" />
             </StackPanel>
           </materialDesign:Card>
