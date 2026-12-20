@@ -48,13 +48,15 @@ See [prerequisites.md](prerequisites.md) first.
 npm install
 npx wrangler login
 
+# 1-3 are already done for the owner's account (D1 garmin-api, migration 0001, R2 garmin-api-files).
+# On a fresh account:
 # 1. Create the database and paste its id into wrangler.jsonc (d1_databases[0].database_id)
 npx wrangler d1 create garmin-api
 
 # 2. Create the tables
 npm run db:migrate:remote
 
-# 3. Optional: bucket for original activity files, then uncomment r2_buckets in wrangler.jsonc
+# 3. Bucket for original activity files (or remove r2_buckets from wrangler.jsonc to skip them)
 npx wrangler r2 bucket create garmin-api-files
 
 # 4. Secrets (you are prompted for the value; it never touches the repo)
