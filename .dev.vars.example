@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local `wrangler dev`. Never commit .dev.vars.
+# In production, set these with `npx wrangler secret put <NAME>`.
+GARMIN_PERSONAL_API_KEY=
+ADMIN_TOKEN=

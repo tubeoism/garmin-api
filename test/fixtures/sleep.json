@@ -1,0 +1,14 @@
+[
+  {
+    "calendarDate": "2026-12-18",
+    "sleepStartTimestampGMT": 1797627600000,
+    "sleepEndTimestampGMT": 1797652800000,
+    "sleepTimeSeconds": 24300,
+    "deepSleepSeconds": 5400,
+    "lightSleepSeconds": 12600,
+    "remSleepSeconds": 6300,
+    "awakeSleepSeconds": 900,
+    "sleepScores": { "overall": { "value": 82, "qualifierKey": "GOOD" } }
+  },
+  { "dailySleepDTO": { "calendarDate": "2026-12-19", "sleepTimeSeconds": 21600 } }
+]

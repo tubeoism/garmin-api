@@ -1,0 +1,24 @@
+{
+  "name": "garmin-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal Garmin data sync (Garmin Connect Personal API) into Cloudflare D1, running as a Cloudflare Worker on a cron schedule.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply garmin-api --local",
+    "db:migrate:remote": "wrangler d1 migrations apply garmin-api --remote",
+    "cf-typegen": "wrangler types"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  }
+}

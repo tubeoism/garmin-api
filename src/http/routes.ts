@@ -1,0 +1,161 @@
+import { isIsoDate } from "../dates";
+import type { Env } from "../env";
+import { runSync, type RunSyncOptions } from "../sync/runner";
+
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+function error(status: number, message: string): Response {
+  return json({ error: message }, status);
+}
+
+/** Constant-time comparison of two strings via SHA-256 digests. */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const x = new Uint8Array(da);
+  const y = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+async function authorized(req: Request, env: Env): Promise<Response | null> {
+  if (!env.ADMIN_TOKEN) return error(503, "ADMIN_TOKEN is not configured");
+  const header = req.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match?.[1] || !(await safeEqual(match[1], env.ADMIN_TOKEN))) return error(401, "unauthorized");
+  return null;
+}
+
+interface RangeQuery {
+  from: string | null;
+  to: string | null;
+  limit: number;
+  includeRaw: boolean;
+}
+
+function readRange(url: URL): RangeQuery | Response {
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if (from !== null && !isIsoDate(from)) return error(400, "from must be YYYY-MM-DD");
+  if (to !== null && !isIsoDate(to)) return error(400, "to must be YYYY-MM-DD");
+  const limitRaw = url.searchParams.get("limit");
+  const limit = limitRaw === null ? 100 : Number.parseInt(limitRaw, 10);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return error(400, "limit must be 1..1000");
+  return { from, to, limit, includeRaw: url.searchParams.get("include") === "raw" };
+}
+
+/** Daily tables share the same shape of query. Table and column names are fixed here, never from input. */
+const DAILY_TABLES = {
+  "/v1/sleep": "sleep_daily",
+  "/v1/hrv": "hrv_daily",
+  "/v1/body-battery": "body_battery_daily",
+} as const;
+
+function stripRaw<T extends Record<string, unknown>>(rows: T[], includeRaw: boolean): unknown[] {
+  return rows.map((r) => {
+    if (includeRaw) {
+      const raw = typeof r["raw_json"] === "string" ? JSON.parse(r["raw_json"] as string) : null;
+      const { raw_json: _omit, ...rest } = r;
+      return { ...rest, raw };
+    }
+    const { raw_json: _omit, ...rest } = r;
+    return rest;
+  });
+}
+
+export async function handleRequest(
+  req: Request,
+  env: Env,
+  syncOptions: Partial<RunSyncOptions> = {},
+): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+
+  if (path === "/health" && req.method === "GET") return json({ ok: true });
+
+  const denied = await authorized(req, env);
+  if (denied) return denied;
+
+  if (path === "/sync") {
+    if (req.method !== "POST") return error(405, "use POST");
+    const report = await runSync(env, { ...syncOptions, trigger: "manual" });
+    return json(report, report.status === "error" ? 502 : 200);
+  }
+
+  if (req.method !== "GET") return error(405, "method not allowed");
+
+  if (path === "/v1/activities") {
+    const q = readRange(url);
+    if (q instanceof Response) return q;
+    const res = await env.DB
+      .prepare(
+        `SELECT * FROM activities
+         WHERE (?1 IS NULL OR substr(start_time_local, 1, 10) >= ?1)
+           AND (?2 IS NULL OR substr(start_time_local, 1, 10) <= ?2)
+         ORDER BY start_time_local DESC LIMIT ?3`,
+      )
+      .bind(q.from, q.to, q.limit)
+      .all<Record<string, unknown>>();
+    return json({ items: stripRaw(res.results ?? [], q.includeRaw) });
+  }
+
+  const fitMatch = /^\/v1\/activities\/(\d{1,19})\/file$/.exec(path);
+  if (fitMatch) {
+    if (!env.FIT_BUCKET) return error(404, "no R2 bucket bound");
+    const row = await env.DB
+      .prepare("SELECT fit_r2_key FROM activities WHERE activity_id = ?1 AND fit_status = 'stored'")
+      .bind(Number(fitMatch[1]))
+      .first<{ fit_r2_key: string | null }>();
+    if (!row?.fit_r2_key) return error(404, "file not stored");
+    const obj = await env.FIT_BUCKET.get(row.fit_r2_key);
+    if (!obj) return error(404, "file not found in R2");
+    return new Response(obj.body, {
+      headers: {
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename="activity-${fitMatch[1]}.zip"`,
+        "cache-control": "no-store",
+      },
+    });
+  }
+
+  if (path in DAILY_TABLES) {
+    const table = DAILY_TABLES[path as keyof typeof DAILY_TABLES];
+    const q = readRange(url);
+    if (q instanceof Response) return q;
+    const res = await env.DB
+      .prepare(
+        `SELECT * FROM ${table}
+         WHERE (?1 IS NULL OR calendar_date >= ?1) AND (?2 IS NULL OR calendar_date <= ?2)
+         ORDER BY calendar_date DESC LIMIT ?3`,
+      )
+      .bind(q.from, q.to, q.limit)
+      .all<Record<string, unknown>>();
+    return json({ items: stripRaw(res.results ?? [], q.includeRaw) });
+  }
+
+  if (path === "/v1/sync/state") {
+    const res = await env.DB.prepare("SELECT * FROM sync_state ORDER BY stream").all();
+    return json({ items: res.results ?? [] });
+  }
+
+  if (path === "/v1/sync/runs") {
+    const res = await env.DB
+      .prepare("SELECT id, trigger, started_at, finished_at, status, requests_made, details_json FROM sync_runs ORDER BY id DESC LIMIT 20")
+      .all<Record<string, unknown>>();
+    const items = (res.results ?? []).map(({ details_json, ...rest }) => ({
+      ...rest,
+      details: typeof details_json === "string" ? JSON.parse(details_json) : null,
+    }));
+    return json({ items });
+  }
+
+  return error(404, "not found");
+}
