@@ -197,7 +197,7 @@ td.num, th.num { text-align: right; }
     for (var i = 0; i <= ticks; i++) {
       var v = (maxY / ticks) * i, y = PAD.t + ih - (v / maxY) * ih;
       g.appendChild(s("line", { class: "gridline", x1: PAD.l, x2: W - PAD.r, y1: y, y2: y }));
-      var t = s("text", { x: PAD.l - 6, y: y + 4, "text-anchor": "end" }); t.textContent = fmt(v, 0); g.appendChild(t);
+      var t = s("text", { x: PAD.l - 6, y: y + 4, "text-anchor": "end" }); t.textContent = fmt(v, 1); g.appendChild(t);
     }
     labels.forEach(function (lb) {
       var t = s("text", { x: lb.x, y: H - 6, "text-anchor": "middle" }); t.textContent = lb.text; g.appendChild(t);
