@@ -1,6 +1,6 @@
 import type { ActivityRow, BodyBatteryRow, HrvRow, SleepRow } from "./sync/parse";
 
-export type Stream = "activities" | "sleep" | "hrv" | "body_battery";
+export type Stream = string;
 
 const BATCH = 50;
 

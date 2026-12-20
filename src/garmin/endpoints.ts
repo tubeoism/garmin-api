@@ -16,6 +16,22 @@ export const PATHS = {
   hrvSummaries: (from: string, to: string) => `/hrv-service/hrv/daily/${from}/${to}`,
   /** Query: startDate, endDate. */
   bodyBatteryDaily: "/wellness-service/wellness/bodyBattery/reports/daily",
+  /** Query: startDate, endDate. Steps, calories, resting HR, intensity minutes, stress, hydration. */
+  dailySummaries: "/usersummary-service/v2/dailysummaries",
+  /** Path: start and end date; query includeAll=true. Weigh-ins and body composition (weights in grams). */
+  weightRange: (from: string, to: string) => `/weight-service/weight/range/${from}/${to}`,
+  /** Path: start and end date. */
+  wellnessActivities: (from: string, to: string) => `/wellnessactivity-service/activity/summary/range/${from}/${to}`,
+  /** Query: date. Full night: stages, respiration, SpO2, restlessness. */
+  sleepDetail: "/sleep-service/sleep/dailySleep",
+  /** Path: date. */
+  fitnessAge: (date: string) => `/fitnessage-service/fitnessage/v2/${date}`,
+  /** Path: date. */
+  spo2: (date: string) => `/wellness-service/wellness/daily/spo2acclimation/${date}`,
+  heartRateZones: "/biometric-service/heartRateZones/v2",
+  userProfileSettings: "/userprofile-service/userprofile/settings",
+  /** Full activity record (laps, training load, more metrics than the search list). */
+  activityDetail: (activityId: number | string) => `/activity-service/activity/${activityId}`,
 } as const;
 
 /**

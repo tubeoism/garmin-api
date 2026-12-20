@@ -14,6 +14,11 @@ Data synced:
 | HRV | `hrv-service/hrv/daily/{from}/{to}` | `hrv_daily` |
 | Body Battery | `wellness-service/wellness/bodyBattery/reports/daily` | `body_battery_daily` |
 
+Also stored raw (one row per day, weigh-in or activity in the `payloads` table, read with
+`json_extract`): daily summaries (steps, calories, resting heart rate, intensity minutes, stress,
+hydration), weigh-ins and body composition, wellness activities, fitness age, SpO2, full nightly
+sleep detail, heart-rate zones, profile settings, and the full record of each activity.
+
 Training Readiness is not offered by the Personal API, so it is not synced.
 
 Personal, non-commercial use only, as Garmin's Personal API terms require. This repository holds
@@ -21,7 +26,7 @@ code only: no keys, tokens or Garmin data.
 
 ## How it works
 
-- The Personal API is pull-only (no webhooks). A Cron Trigger runs the Worker every 4 hours.
+- The Personal API is pull-only (no webhooks). A Cron Trigger runs the Worker every hour.
 - Each run swaps the API key for a 24-hour token, then for each stream resumes from where the last
   run stopped, refetches the last few days (today's numbers keep changing), and moves forward in
   31-day windows.
@@ -33,7 +38,7 @@ code only: no keys, tokens or Garmin data.
 - Every run is logged in `sync_runs`.
 
 ```
-Cron (every 4h) ──> Worker ──> personal.connectapi.garmin.com
+Cron (hourly)   ──> Worker ──> personal.connectapi.garmin.com
                       │
                       ├──> D1  (activities, sleep_daily, hrv_daily, body_battery_daily,
                       │         sync_state, sync_runs)
@@ -82,6 +87,9 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://<your-worker>.worke
 | `OVERLAP_DAYS` | `3` | Recent days fetched again on every run |
 | `MAX_GARMIN_REQUESTS_PER_RUN` | `40` | Garmin calls allowed per run |
 | `MAX_FIT_PER_RUN` | `5` | Activity files downloaded per run |
+| `MAX_DETAIL_PER_RUN` | `8` | Full activity records fetched per run |
+| `SLEEP_DETAIL_DAYS` | `30` | Nights of full sleep detail kept (one call per night) |
+| `SPO2_DAYS` | `30` | Days of SpO2 kept (one call per day) |
 | `GARMIN_BASE_URL` | `https://personal.connectapi.garmin.com` | API host |
 
 ## Dashboard
@@ -109,6 +117,7 @@ All routes except `/health` and the dashboard page need `Authorization: Bearer <
 | GET | `/v1/activities` | `from`, `to` (YYYY-MM-DD), `limit` (1-1000, default 100), `include=raw` |
 | GET | `/v1/activities/{id}/file` | Original activity file (ZIP), when stored in R2 |
 | GET | `/v1/sleep`, `/v1/hrv`, `/v1/body-battery` | `from`, `to`, `limit`, `include=raw` |
+| GET | `/v1/payloads` | `source` (required), `from`, `to`, `limit`: raw items of one extra endpoint |
 | GET | `/v1/sync/state` | How far each stream has synced |
 | GET | `/v1/sync/runs` | Last 20 runs with their reports |
 
