@@ -12,15 +12,13 @@
     {
       "binding": "DB",
       "database_name": "garmin-api",
-      // Replace with the id printed by `npx wrangler d1 create garmin-api`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "61191953-a191-4f72-b711-60c9722e4a5f",
       "migrations_dir": "migrations"
     }
   ],
 
-  // Optional: keep the original activity files (ZIP with the FIT file).
-  // Create the bucket with `npx wrangler r2 bucket create garmin-api-files`, then uncomment.
-  // "r2_buckets": [{ "binding": "FIT_BUCKET", "bucket_name": "garmin-api-files" }],
+  // Original activity files (ZIP with the FIT file). Remove this block to skip them.
+  "r2_buckets": [{ "binding": "FIT_BUCKET", "bucket_name": "garmin-api-files" }],
 
   "vars": {
     "GARMIN_BASE_URL": "https://personal.connectapi.garmin.com",
