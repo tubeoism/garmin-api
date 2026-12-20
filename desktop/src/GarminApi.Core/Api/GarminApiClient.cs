@@ -20,9 +20,20 @@ public sealed class GarminApiException(HttpStatusCode? status, string message, E
 
 public sealed record CoverageItem(int Rows, string? First, string? Last);
 
-public sealed record SyncStateItem(string Stream, string? SyncedThrough, string UpdatedAt);
+// The server returns these two from SQL rows, so their names are snake_case.
+public sealed record SyncStateItem(
+    string Stream,
+    [property: JsonPropertyName("synced_through")] string? SyncedThrough,
+    [property: JsonPropertyName("updated_at")] string UpdatedAt);
 
-public sealed record SyncRunItem(long Id, string Trigger, string StartedAt, string? FinishedAt, string Status, int RequestsMade, JsonNode? Details);
+public sealed record SyncRunItem(
+    long Id,
+    string Trigger,
+    [property: JsonPropertyName("started_at")] string StartedAt,
+    [property: JsonPropertyName("finished_at")] string? FinishedAt,
+    string Status,
+    [property: JsonPropertyName("requests_made")] int RequestsMade,
+    JsonNode? Details);
 
 public sealed class ImportCounts
 {

@@ -1,0 +1,99 @@
+<UserControl x:Class="GarminApi.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,20,28,28" MaxWidth="760" HorizontalAlignment="Left">
+      <TextBlock Text="Cài đặt" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="App đọc dữ liệu trực tiếp từ Worker garmin-api, không cần đăng nhập trang web."
+                 Style="{StaticResource Muted}" Margin="0,0,0,16" />
+
+      <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                           Visibility="{Binding Error, Converter={StaticResource NotEmptyToVisibility}}">
+        <DockPanel>
+          <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="22" Height="22" Margin="0,0,12,0"
+                                   Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+          <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+        </DockPanel>
+      </materialDesign:Card>
+
+      <!-- 1. Server -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}">
+        <StackPanel>
+          <TextBlock Text="Máy chủ" Style="{StaticResource SectionTitle}" />
+          <TextBox Style="{StaticResource MaterialDesignOutlinedTextBox}" Margin="0,0,0,16"
+                   materialDesign:HintAssist.Hint="Địa chỉ Worker"
+                   materialDesign:HintAssist.HelperText="Ví dụ: https://garmin-api.ten-cua-anh.workers.dev"
+                   Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}"
+                   AutomationProperties.Name="Địa chỉ Worker" />
+          <TextBox Style="{StaticResource MaterialDesignOutlinedTextBox}" Margin="0,8,0,16"
+                   materialDesign:HintAssist.Hint="Múi giờ"
+                   materialDesign:HintAssist.HelperText="Dùng khi gói dữ liệu chỉ ghi giờ UTC. Mặc định Asia/Ho_Chi_Minh."
+                   Text="{Binding TimeZone, UpdateSourceTrigger=PropertyChanged}"
+                   AutomationProperties.Name="Múi giờ" />
+          <Button Content="Lưu" HorizontalAlignment="Left" Margin="0,8,0,0"
+                  Style="{StaticResource MaterialDesignRaisedButton}" Command="{Binding SaveServerCommand}" />
+        </StackPanel>
+      </materialDesign:Card>
+
+      <!-- 2. Token -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}">
+        <StackPanel>
+          <TextBlock Text="Token truy cập" Style="{StaticResource SectionTitle}" />
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12"
+                     Text="Nên dùng CLIENT_TOKEN riêng cho app này (đặt trên Worker bằng wrangler secret put CLIENT_TOKEN), để đổi được mà không ảnh hưởng trang web. Chưa đặt thì dùng ADMIN_TOKEN. Token được mã hoá bằng DPAPI, chỉ tài khoản Windows này giải mã được." />
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <materialDesign:PackIcon Kind="ShieldCheckOutline" Width="18" Height="18" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                     Visibility="{Binding HasToken, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="Đã lưu token trên máy này."
+                       Visibility="{Binding HasToken, Converter={StaticResource BoolToVisibility}}" />
+            <materialDesign:PackIcon Kind="ShieldAlertOutline" Width="18" Height="18" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                                     Visibility="{Binding HasToken, Converter={StaticResource InverseBoolToVisibility}}" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="Chưa có token."
+                       Visibility="{Binding HasToken, Converter={StaticResource InverseBoolToVisibility}}" />
+          </StackPanel>
+          <PasswordBox x:Name="TokenBox" Style="{StaticResource MaterialDesignOutlinedRevealPasswordBox}" Margin="0,0,0,16"
+                       materialDesign:HintAssist.Hint="Dán token mới vào đây"
+                       AutomationProperties.Name="Token" />
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Lưu token" Style="{StaticResource MaterialDesignRaisedButton}" Margin="0,0,12,0"
+                    Command="{Binding SaveTokenCommand}" CommandParameter="{Binding ElementName=TokenBox}" />
+            <Button Content="Kiểm tra kết nối" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,12,0"
+                    Command="{Binding TestConnectionCommand}"
+                    materialDesign:ButtonProgressAssist.IsIndicatorVisible="{Binding IsBusy}"
+                    materialDesign:ButtonProgressAssist.IsIndeterminate="True" />
+            <Button Content="Xoá token khỏi máy" Style="{StaticResource MaterialDesignFlatButton}"
+                    Command="{Binding ForgetTokenCommand}" />
+          </StackPanel>
+          <DockPanel Margin="0,12,0,0" Visibility="{Binding ConnectionText, Converter={StaticResource NotEmptyToVisibility}}">
+            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="CheckCircleOutline" Width="18" Height="18" Margin="0,0,8,0"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                     Visibility="{Binding ConnectionOk, Converter={StaticResource BoolToVisibility}}" />
+            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="18" Height="18" Margin="0,0,8,0"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                                     Visibility="{Binding ConnectionOk, Converter={StaticResource InverseBoolToVisibility}}" />
+            <TextBlock Text="{Binding ConnectionText}" Style="{StaticResource Body}" />
+          </DockPanel>
+        </StackPanel>
+      </materialDesign:Card>
+
+      <!-- 3. Appearance -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}">
+        <DockPanel>
+          <ToggleButton DockPanel.Dock="Right" Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                        IsChecked="{Binding DarkTheme}" AutomationProperties.Name="Nền tối" VerticalAlignment="Center" />
+          <StackPanel>
+            <TextBlock Text="Nền tối" Style="{StaticResource MaterialDesignTitleMediumTextBlock}" />
+            <TextBlock Text="Mặc định bật. Nút ở góc trên bên phải cũng đổi được." Style="{StaticResource Muted}" />
+          </StackPanel>
+        </DockPanel>
+      </materialDesign:Card>
+
+      <TextBlock Style="{StaticResource Muted}" Margin="4,8,0,0">
+        <Run Text="Cài đặt, token đã mã hoá, bản sao lưu và nhật ký lỗi nằm ở " /><Run Text="{Binding DataFolder, Mode=OneWay}" />
+      </TextBlock>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

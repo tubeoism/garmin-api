@@ -2,3 +2,5 @@
 # In production, set these with `npx wrangler secret put <NAME>`.
 GARMIN_PERSONAL_API_KEY=
 ADMIN_TOKEN=
+# Optional: a second token for the Windows desktop client (same access as ADMIN_TOKEN).
+CLIENT_TOKEN=

@@ -44,3 +44,23 @@ code, issues or pull requests.
 |---|---|
 | `GARMIN_PERSONAL_API_KEY` | Exchanged for a 24-hour Garmin token on each run |
 | `ADMIN_TOKEN` | Bearer token for every route except `/health` (generate a long random value) |
+
+## Desktop client (`desktop/`)
+
+| Tool | Version | Check | Notes |
+|---|---|---|---|
+| .NET SDK | 10.0.100 or newer (10.0 LTS) | `dotnet --list-sdks` | Only to build. The published app is self-contained and needs no .NET install. |
+| Windows | 10 (1903+) or 11 | | To run the app. The core library and its tests also build and run on Linux/macOS. |
+
+NuGet packages (restored by `dotnet build`, versions pinned in `desktop/Directory.Packages.props`):
+
+| Package | Used for |
+|---|---|
+| `MaterialDesignThemes` | Material Design 3 styles for WPF |
+| `LiveChartsCore.SkiaSharpView.WPF` | Charts |
+| `CommunityToolkit.Mvvm` | View models |
+| `System.Security.Cryptography.ProtectedData` | Encrypting the token with Windows DPAPI |
+| `xunit.v3`, `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` | Tests |
+
+Optional Worker secret for the app: `CLIENT_TOKEN` (`npx wrangler secret put CLIENT_TOKEN`). Without it,
+the app uses `ADMIN_TOKEN`.

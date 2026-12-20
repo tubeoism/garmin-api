@@ -1,0 +1,270 @@
+<UserControl x:Class="GarminApi.Desktop.Views.ImportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:local="clr-namespace:GarminApi.Desktop">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,20,28,28">
+      <TextBlock Text="Nạp gói dữ liệu Garmin" Style="{StaticResource PageTitle}" />
+      <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,16" MaxWidth="900" HorizontalAlignment="Left"
+                 Text="Dùng gói ZIP tải ở Garmin Connect (Tài khoản > Quản lý dữ liệu > Xuất dữ liệu) để bù những giai đoạn đồng bộ API không lấy tới. App đọc gói trên máy anh, so với dữ liệu API đang có trên máy chủ, và chỉ gửi lên khi anh bấm Nạp." />
+
+      <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                           Visibility="{Binding Error, Converter={StaticResource NotEmptyToVisibility}}">
+        <DockPanel>
+          <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="22" Height="22" Margin="0,0,12,0"
+                                   Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+          <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+        </DockPanel>
+      </materialDesign:Card>
+
+      <!-- Step 1: pick the export -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                           Visibility="{Binding Stage, Converter={StaticResource EnumToVisibility}, ConverterParameter='PickFile'}">
+        <StackPanel>
+          <TextBlock Text="1. Chọn gói dữ liệu" Style="{StaticResource SectionTitle}" />
+          <TextBox Style="{StaticResource MaterialDesignOutlinedTextBox}" Margin="0,0,0,12"
+                   materialDesign:HintAssist.Hint="File ZIP hoặc thư mục đã giải nén"
+                   Text="{Binding ExportPath, UpdateSourceTrigger=PropertyChanged}"
+                   AutomationProperties.Name="Đường dẫn gói dữ liệu" />
+          <WrapPanel>
+            <Button Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,12,8" Command="{Binding BrowseZipCommand}">
+              <StackPanel Orientation="Horizontal">
+                <materialDesign:PackIcon Kind="FolderZipOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Text="Chọn file ZIP" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,12,8" Command="{Binding BrowseFolderCommand}">
+              <StackPanel Orientation="Horizontal">
+                <materialDesign:PackIcon Kind="FolderOpenOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Text="Chọn thư mục" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource MaterialDesignRaisedButton}" Margin="0,0,12,8" Command="{Binding AnalyzeCommand}">
+              <StackPanel Orientation="Horizontal">
+                <materialDesign:PackIcon Kind="FileSearchOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Text="Phân tích và đối chiếu" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+          <Separator Margin="0,8,0,12" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignFlatButton}" Content="Mở thư mục sao lưu"
+                    Command="{Binding OpenBackupFolderCommand}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource MaterialDesignFlatButton}" Content="Khôi phục từ bản sao lưu…"
+                    Command="{Binding RestoreCommand}" />
+            <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center"
+                       Text="Mỗi lần ghi đè hoặc thay thế, app lưu một bản sao lưu dữ liệu cũ trên máy anh trước." />
+          </DockPanel>
+        </StackPanel>
+      </materialDesign:Card>
+
+      <!-- Working -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                           Visibility="{Binding Stage, Converter={StaticResource EnumToVisibility}, ConverterParameter='Reading,Running'}">
+        <StackPanel>
+          <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Body}" Margin="0,0,0,12" />
+          <ProgressBar Style="{StaticResource MaterialDesignLinearProgressBar}" Height="6"
+                       IsIndeterminate="{Binding ProgressIndeterminate}" Value="{Binding ProgressValue}" Maximum="100" />
+          <Button Content="Dừng" HorizontalAlignment="Left" Margin="0,16,0,0" Style="{StaticResource MaterialDesignOutlinedButton}"
+                  Command="{Binding CancelCommand}"
+                  ToolTip="Dừng sau lô đang gửi. Những lô đã gửi vẫn ở trên máy chủ." />
+        </StackPanel>
+      </materialDesign:Card>
+
+      <!-- Step 2: review -->
+      <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumToVisibility}, ConverterParameter='Review'}">
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <StackPanel>
+            <TextBlock Text="2. Kết quả đọc và đối chiếu" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="{Binding ReadSummary}" Style="{StaticResource Body}" Margin="0,0,0,8" />
+            <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,0,0,8" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,2">
+                    <materialDesign:PackIcon DockPanel.Dock="Left" Kind="InformationOutline" Width="16" Height="16" Margin="0,2,8,0"
+                                             Foreground="{DynamicResource MaterialDesign.Brush.Secondary}" />
+                    <TextBlock Text="{Binding}" Style="{StaticResource Muted}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12"
+                       Text="Ở những ngày và hoạt động có trên cả gói và máy chủ, app so từng trường với dữ liệu API. Trường chính lệch thì cả mục bị chặn; trường phụ lệch thì bỏ trường đó; trường chưa kiểm chứng được thì mặc định không gửi." />
+            <DataGrid local:Behaviors.BubbleWheel="True" Style="{StaticResource Grid}" ItemsSource="{Binding Streams}"
+                      AutomationProperties.Name="Các mục trong gói">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Nạp">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}"
+                                IsEnabled="{Binding Blocked, Converter={StaticResource InverseBool}}"
+                                AutomationProperties.Name="{Binding Name}" HorizontalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Mục" Binding="{Binding Name, Mode=OneWay}" />
+                <DataGridTextColumn Header="Số mục trong gói" Binding="{Binding Items, Mode=OneWay, StringFormat='#,0'}" />
+                <DataGridTextColumn Header="Khoảng ngày" Binding="{Binding Range, Mode=OneWay}" />
+                <DataGridTextColumn Header="Trùng với máy chủ" Binding="{Binding Overlap, Mode=OneWay, StringFormat='#,0'}" />
+                <DataGridTemplateColumn Header="Đối chiếu" Width="*">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <DockPanel>
+                        <materialDesign:PackIcon DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Top"
+                                                 Kind="{Binding Level, Converter={StaticResource LevelToIcon}}"
+                                                 Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" />
+                        <TextBlock Text="{Binding Check}" TextWrapping="Wrap" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </materialDesign:Card>
+
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <Expander Header="Chi tiết các trường lệch hoặc chưa kiểm chứng" Background="Transparent">
+            <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding FieldIssues}" MaxHeight="360" Margin="0,8,0,0"
+                      AutomationProperties.Name="Các trường lệch hoặc chưa kiểm chứng">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Mục" Binding="{Binding Stream, Mode=OneWay}" />
+                <DataGridTextColumn Header="Trường" Binding="{Binding Field, Mode=OneWay}" />
+                <DataGridTemplateColumn Header="Trạng thái">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                 Kind="{Binding Level, Converter={StaticResource LevelToIcon}}"
+                                                 Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" />
+                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Khớp" Binding="{Binding Agreement, Mode=OneWay}" />
+                <DataGridTextColumn Header="Ví dụ" Binding="{Binding Detail, Mode=OneWay}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Expander>
+        </materialDesign:Card>
+
+        <!-- Step 3: how to import -->
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <StackPanel>
+            <TextBlock Text="3. Cách nạp" Style="{StaticResource SectionTitle}" />
+
+            <RadioButton GroupName="Mode" Style="{StaticResource MaterialDesignRadioButton}" Margin="0,0,0,10"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter='Fill'}">
+              <StackPanel Margin="4,0,0,0">
+                <TextBlock Text="Chỉ điền chỗ trống (khuyên dùng)" Style="{StaticResource MaterialDesignTitleSmallTextBlock}" />
+                <TextBlock Style="{StaticResource Muted}"
+                           Text="Thêm hoạt động và ngày máy chủ chưa có. Không đụng tới dữ liệu đang có." />
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton GroupName="Mode" Style="{StaticResource MaterialDesignRadioButton}" Margin="0,0,0,10"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter='Overwrite'}">
+              <StackPanel Margin="4,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <materialDesign:PackIcon Kind="AlertOutline" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+                  <TextBlock Text="Ghi đè (nguy hiểm)" Style="{StaticResource MaterialDesignTitleSmallTextBlock}"
+                             Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Muted}"
+                           Text="Mục trong gói thay mục cùng ngày hoặc cùng hoạt động trên máy chủ, kể cả dữ liệu lấy từ API. Mục gói không có thì giữ nguyên." />
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton GroupName="Mode" Style="{StaticResource MaterialDesignRadioButton}" Margin="0,0,0,10"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter='Replace'}">
+              <StackPanel Margin="4,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <materialDesign:PackIcon Kind="DeleteAlertOutline" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+                  <TextBlock Text="Thay thế toàn bộ (rất nguy hiểm)" Style="{StaticResource MaterialDesignTitleSmallTextBlock}"
+                             Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Muted}"
+                           Text="Xoá mọi dữ liệu của các mục đã chọn trong khoảng ngày của gói, rồi nạp lại từ gói. Dữ liệu API trong khoảng đó mất đi." />
+              </StackPanel>
+            </RadioButton>
+
+            <CheckBox Style="{StaticResource MaterialDesignCheckBox}" Margin="0,6,0,0" IsChecked="{Binding IncludeUnverified}">
+              <TextBlock Style="{StaticResource Body}"
+                         Text="Gửi cả các trường phụ chưa kiểm chứng được (có thể sai đơn vị). Trường đã thấy lệch thì không bao giờ gửi." />
+            </CheckBox>
+
+            <materialDesign:Card Margin="0,16,0,0" Padding="16,12" UniformCornerRadius="8"
+                                 Background="{DynamicResource MaterialDesign.Brush.Card.Background}">
+              <DockPanel>
+                <materialDesign:PackIcon DockPanel.Dock="Left" Kind="ClipboardTextOutline" Width="20" Height="20" Margin="0,0,10,0"
+                                         Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                <TextBlock Text="{Binding PlanSummary}" Style="{StaticResource Body}" FontWeight="Medium" />
+              </DockPanel>
+            </materialDesign:Card>
+
+            <WrapPanel Margin="0,16,0,0">
+              <Button Style="{StaticResource MaterialDesignRaisedButton}" Margin="0,0,12,0" Command="{Binding RunCommand}"
+                      Visibility="{Binding IsDangerous, Converter={StaticResource InverseBoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                  <materialDesign:PackIcon Kind="CloudUploadOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <TextBlock Text="Nạp lên máy chủ" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Margin="0,0,12,0" Command="{Binding RunCommand}"
+                      Style="{StaticResource MaterialDesignOutlinedButton}"
+                      Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                      BorderBrush="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                      Visibility="{Binding IsDangerous, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                  <materialDesign:PackIcon Kind="AlertOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <TextBlock Text="Xem cảnh báo và xác nhận…" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Content="Chọn gói khác" Style="{StaticResource MaterialDesignFlatButton}" Command="{Binding StartOverCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </materialDesign:Card>
+      </StackPanel>
+
+      <!-- Step 4: result -->
+      <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                           Visibility="{Binding Stage, Converter={StaticResource EnumToVisibility}, ConverterParameter='Done'}">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,12">
+            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="CheckCircleOutline" Width="24" Height="24" Margin="0,0,10,0"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                     Visibility="{Binding ResultOk, Converter={StaticResource BoolToVisibility}}" />
+            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="24" Height="24" Margin="0,0,10,0"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                                     Visibility="{Binding ResultOk, Converter={StaticResource InverseBoolToVisibility}}" />
+            <TextBlock Text="{Binding ResultSummary}" Style="{StaticResource Body}" />
+          </DockPanel>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8"
+                     Visibility="{Binding BackupPath, Converter={StaticResource NotEmptyToVisibility}}">
+            <Run Text="Bản sao lưu dữ liệu cũ: " /><Run Text="{Binding BackupPath, Mode=OneWay}" />
+          </TextBlock>
+          <ItemsControl ItemsSource="{Binding Problems}" Margin="0,0,0,8" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource Muted}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12"
+                     Text="Hoạt động mới nạp sẽ được máy chủ tải file FIT gốc và chi tiết qua API dần dần trong các lượt đồng bộ hằng giờ." />
+          <WrapPanel>
+            <Button Content="Nạp gói khác" Style="{StaticResource MaterialDesignRaisedButton}" Margin="0,0,12,0"
+                    Command="{Binding StartOverCommand}" />
+            <Button Content="Mở thư mục sao lưu" Style="{StaticResource MaterialDesignOutlinedButton}"
+                    Command="{Binding OpenBackupFolderCommand}"
+                    Visibility="{Binding BackupPath, Converter={StaticResource NotEmptyToVisibility}}" />
+          </WrapPanel>
+        </StackPanel>
+      </materialDesign:Card>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
