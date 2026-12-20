@@ -1,5 +1,8 @@
+import { readConfig } from "../config";
+import { PAGE_HTML } from "../dashboard/page";
 import { isIsoDate } from "../dates";
 import type { Env } from "../env";
+import { buildDashboard } from "./dashboard-data";
 import { runSync, type RunSyncOptions } from "../sync/runner";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -10,6 +13,30 @@ function json(body: unknown, status = 200): Response {
 
 function error(status: number, message: string): Response {
   return json({ error: message }, status);
+}
+
+/** The dashboard page holds no data; it calls /v1/dashboard with the admin token. */
+function dashboardPage(): Response {
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  const csp = [
+    "default-src 'none'",
+    `script-src 'nonce-${nonce}'`,
+    `style-src 'nonce-${nonce}'`,
+    "connect-src 'self'",
+    "img-src 'self' data:",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return new Response(PAGE_HTML.replaceAll("__NONCE__", nonce), {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": csp,
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+    },
+  });
 }
 
 /** Constant-time comparison of two strings via SHA-256 digests. */
@@ -80,6 +107,7 @@ export async function handleRequest(
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
   if (path === "/health" && req.method === "GET") return json({ ok: true });
+  if ((path === "/" || path === "/dashboard") && req.method === "GET") return dashboardPage();
 
   const denied = await authorized(req, env);
   if (denied) return denied;
@@ -139,6 +167,13 @@ export async function handleRequest(
       .bind(q.from, q.to, q.limit)
       .all<Record<string, unknown>>();
     return json({ items: stripRaw(res.results ?? [], q.includeRaw) });
+  }
+
+  if (path === "/v1/dashboard") {
+    const raw = url.searchParams.get("days");
+    const days = raw === null ? 90 : Number.parseInt(raw, 10);
+    if (!Number.isInteger(days) || days < 7 || days > 730) return error(400, "days must be 7..730");
+    return json(await buildDashboard(env.DB, readConfig(env).timeZone, days, syncOptions.now));
   }
 
   if (path === "/v1/sync/state") {
