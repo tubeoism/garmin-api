@@ -1,10 +1,114 @@
 # garmin-api
 
-Personal sync of Garmin data (activities with FIT files, HRV, sleep, Body Battery,
-Training Readiness) into Cloudflare D1.
+A personal Cloudflare Worker that pulls my own Garmin data through the official
+[Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api/)
+and keeps it in Cloudflare D1, with a small read API on top.
 
-Work in progress. See open pull requests for the project skeleton.
+Data synced:
+
+| Stream | Garmin endpoint | D1 table |
+|---|---|---|
+| Activities | `activitylist-service/activities/search/activities` | `activities` |
+| Original activity file (ZIP with the FIT file), optional | `download-service/files/activity/{id}` | R2 bucket, referenced from `activities` |
+| Sleep | `sleep-service/sleep/dailySleepSummariesByDate` | `sleep_daily` |
+| HRV | `hrv-service/hrv/daily/{from}/{to}` | `hrv_daily` |
+| Body Battery | `wellness-service/wellness/bodyBattery/reports/daily` | `body_battery_daily` |
+
+Training Readiness is not offered by the Personal API, so it is not synced.
+
+Personal, non-commercial use only, as Garmin's Personal API terms require. This repository holds
+code only: no keys, tokens or Garmin data.
+
+## How it works
+
+- The Personal API is pull-only (no webhooks). A Cron Trigger runs the Worker every 4 hours.
+- Each run swaps the API key for a 24-hour token, then for each stream resumes from where the last
+  run stopped, refetches the last few days (today's numbers keep changing), and moves forward in
+  31-day windows.
+- Each run makes at most `MAX_GARMIN_REQUESTS_PER_RUN` calls to Garmin (default 40, under the
+  Workers Free limit of 50). A long backfill simply continues on the next runs.
+- On HTTP 429 the run stops and the next scheduled run carries on.
+- Every row keeps Garmin's raw JSON in `raw_json`, so parsed columns can be rebuilt if Garmin
+  changes a field name.
+- Every run is logged in `sync_runs`.
+
+```
+Cron (every 4h) ──> Worker ──> personal.connectapi.garmin.com
+                      │
+                      ├──> D1  (activities, sleep_daily, hrv_daily, body_battery_daily,
+                      │         sync_state, sync_runs)
+                      └──> R2  (optional: original activity files)
+```
+
+## Setup
+
+See [prerequisites.md](prerequisites.md) first.
+
+```bash
+npm install
+npx wrangler login
+
+# 1. Create the database and paste its id into wrangler.jsonc (d1_databases[0].database_id)
+npx wrangler d1 create garmin-api
+
+# 2. Create the tables
+npm run db:migrate:remote
+
+# 3. Optional: bucket for original activity files, then uncomment r2_buckets in wrangler.jsonc
+npx wrangler r2 bucket create garmin-api-files
+
+# 4. Secrets (you are prompted for the value; it never touches the repo)
+npx wrangler secret put GARMIN_PERSONAL_API_KEY
+npx wrangler secret put ADMIN_TOKEN
+
+# 5. Deploy
+npm run deploy
+```
+
+To run the first sync without waiting for the cron:
+
+```bash
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://<your-worker>.workers.dev/sync
+```
+
+## Configuration (`vars` in `wrangler.jsonc`)
+
+| Var | Default | Meaning |
+|---|---|---|
+| `LOCAL_TZ` | `Asia/Ho_Chi_Minh` | Time zone that decides what "today" is |
+| `BACKFILL_DAYS` | `90` | How far back the first sync reaches |
+| `OVERLAP_DAYS` | `3` | Recent days fetched again on every run |
+| `MAX_GARMIN_REQUESTS_PER_RUN` | `40` | Garmin calls allowed per run |
+| `MAX_FIT_PER_RUN` | `5` | Activity files downloaded per run |
+| `GARMIN_BASE_URL` | `https://personal.connectapi.garmin.com` | API host |
+
+## Read API
+
+All routes except `/health` need `Authorization: Bearer <ADMIN_TOKEN>`.
+
+| Method | Path | Query |
+|---|---|---|
+| GET | `/health` | |
+| POST | `/sync` | Runs a sync now and returns its report |
+| GET | `/v1/activities` | `from`, `to` (YYYY-MM-DD), `limit` (1-1000, default 100), `include=raw` |
+| GET | `/v1/activities/{id}/file` | Original activity file (ZIP), when stored in R2 |
+| GET | `/v1/sleep`, `/v1/hrv`, `/v1/body-battery` | `from`, `to`, `limit`, `include=raw` |
+| GET | `/v1/sync/state` | How far each stream has synced |
+| GET | `/v1/sync/runs` | Last 20 runs with their reports |
+
+## Development
+
+```bash
+npm run typecheck
+npm test          # unit tests; D1 is simulated with Node's built-in SQLite
+npm run dev       # local Worker; add GARMIN_PERSONAL_API_KEY and ADMIN_TOKEN to .dev.vars
+                  # trigger the cron locally: curl "http://localhost:8787/__scheduled?cron=17+*/4+*+*+*"
+```
+
+The response field names in `src/sync/parse.ts` follow Garmin's reference client and public
+write-ups. Check them against the first real `raw_json` values and adjust if a column stays empty.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 Tu Nguyen. Garmin and Garmin Connect are trademarks of Garmin Ltd.;
+this project is not affiliated with or endorsed by Garmin.

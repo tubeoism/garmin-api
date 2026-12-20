@@ -1,0 +1,29 @@
+[
+  {
+    "activityId": 21000000001,
+    "activityName": "Ba Vi Trail",
+    "activityType": { "typeKey": "trail_running" },
+    "startTimeLocal": "2026-12-18 05:30:00",
+    "startTimeGMT": "2026-12-17 22:30:00",
+    "distance": 21097.5,
+    "duration": 9000.5,
+    "movingDuration": 8700,
+    "elevationGain": 1150,
+    "elevationLoss": 1140,
+    "averageHR": 148,
+    "maxHR": 176,
+    "calories": 1650
+  },
+  {
+    "activityId": 21000000002,
+    "activityName": "Easy run",
+    "activityType": { "typeKey": "running" },
+    "startTimeLocal": "2026-12-19 06:00:00",
+    "startTimeGMT": "2026-12-18 23:00:00",
+    "distance": 8000,
+    "duration": 2880,
+    "averageHR": 135,
+    "maxHR": 150
+  },
+  { "activityName": "no id, must be skipped" }
+]
