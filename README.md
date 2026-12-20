@@ -99,10 +99,19 @@ kept in that browser's localStorage ("Đăng xuất" removes it). The page itsel
 loads nothing from other sites (strict Content-Security-Policy with a per-response nonce); it reads
 `/v1/dashboard` with the token.
 
-It shows the last 7 days (running km, average sleep, last HRV with its status, Body Battery), weekly
-running distance, nightly sleep, HRV against its 7-day average, Body Battery highs and lows, and
-recent activities, for 30 days to 1 year. Every chart has a hover tooltip and a table view, and the
-page follows the system light or dark theme.
+It has five pages, picked from the tabs (the address keeps the page, e.g. `/#recovery`), each for
+30 days to 1 year:
+
+| Page | What it shows |
+|---|---|
+| Tổng quan | Last 7 days (running km, sleep, HRV, Body Battery, VO2 max, steps, resting HR, stress, weight), weekly running, sleep, HRV, Body Battery, recent activities |
+| Hoạt động | Weekly volume (running and other sports), time in each heart-rate zone per week, VO2 max, running efficiency (metres per heartbeat), cadence, stride, ground contact, vertical oscillation and ratio, power, time per sport, training-effect labels, best 1 km / 5 km / 10 km, and every activity with its numbers |
+| Ngủ và phục hồi | Sleep stages per night, sleep score, bed and wake times, HRV with Garmin's balanced range, Body Battery charged and drained, heart rate, breathing and stress during sleep |
+| Hằng ngày | Steps against the goal, resting heart rate, stress level and time in each stress level, weekly intensity minutes against the goal, calories, waking breathing rate; SpO2 and hydration when the watch records them |
+| Cơ thể | Weight and body composition, VO2 max, fitness age and what would lower it, the heart-rate zones set in Garmin Connect |
+
+Every chart has a hover tooltip and a table view, and the page follows the system light or dark
+theme. The pages read `/v1/dashboard` and `/v1/dashboard/{activities,recovery,daily,body}`.
 
 ## Read API
 
@@ -112,7 +121,8 @@ All routes except `/health` and the dashboard page need `Authorization: Bearer <
 |---|---|---|
 | GET | `/health` | |
 | GET | `/`, `/dashboard` | Dashboard page (no data; asks for the token) |
-| GET | `/v1/dashboard` | `days` (7-730, default 90): aggregates shown on the dashboard |
+| GET | `/v1/dashboard` | `days` (7-730, default 90): aggregates shown on the overview page |
+| GET | `/v1/dashboard/{page}` | `activities`, `recovery`, `daily` or `body`, with `days`: data for that page |
 | POST | `/sync` | Runs a sync now and returns its report |
 | GET | `/v1/activities` | `from`, `to` (YYYY-MM-DD), `limit` (1-1000, default 100), `include=raw` |
 | GET | `/v1/activities/{id}/file` | Original activity file (ZIP), when stored in R2 |
