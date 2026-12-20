@@ -84,13 +84,27 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://<your-worker>.worke
 | `MAX_FIT_PER_RUN` | `5` | Activity files downloaded per run |
 | `GARMIN_BASE_URL` | `https://personal.connectapi.garmin.com` | API host |
 
+## Dashboard
+
+Open the Worker's address (`/` or `/dashboard`) in a browser and enter `ADMIN_TOKEN` once; it is
+kept in that browser's localStorage ("Đăng xuất" removes it). The page itself holds no data and
+loads nothing from other sites (strict Content-Security-Policy with a per-response nonce); it reads
+`/v1/dashboard` with the token.
+
+It shows the last 7 days (running km, average sleep, last HRV with its status, Body Battery), weekly
+running distance, nightly sleep, HRV against its 7-day average, Body Battery highs and lows, and
+recent activities, for 30 days to 1 year. Every chart has a hover tooltip and a table view, and the
+page follows the system light or dark theme.
+
 ## Read API
 
-All routes except `/health` need `Authorization: Bearer <ADMIN_TOKEN>`.
+All routes except `/health` and the dashboard page need `Authorization: Bearer <ADMIN_TOKEN>`.
 
 | Method | Path | Query |
 |---|---|---|
 | GET | `/health` | |
+| GET | `/`, `/dashboard` | Dashboard page (no data; asks for the token) |
+| GET | `/v1/dashboard` | `days` (7-730, default 90): aggregates shown on the dashboard |
 | POST | `/sync` | Runs a sync now and returns its report |
 | GET | `/v1/activities` | `from`, `to` (YYYY-MM-DD), `limit` (1-1000, default 100), `include=raw` |
 | GET | `/v1/activities/{id}/file` | Original activity file (ZIP), when stored in R2 |
