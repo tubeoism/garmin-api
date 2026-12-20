@@ -3,6 +3,7 @@ import { PAGE_HTML } from "../dashboard/page";
 import { isIsoDate } from "../dates";
 import type { Env } from "../env";
 import { buildDashboard } from "./dashboard-data";
+import { SECTIONS, lastSync, overviewExtra, rangeFor } from "./sections";
 import { runSync, type RunSyncOptions } from "../sync/runner";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -169,11 +170,23 @@ export async function handleRequest(
     return json({ items: stripRaw(res.results ?? [], q.includeRaw) });
   }
 
-  if (path === "/v1/dashboard") {
+  if (path === "/v1/dashboard" || path.startsWith("/v1/dashboard/")) {
     const raw = url.searchParams.get("days");
     const days = raw === null ? 90 : Number.parseInt(raw, 10);
     if (!Number.isInteger(days) || days < 7 || days > 730) return error(400, "days must be 7..730");
-    return json(await buildDashboard(env.DB, readConfig(env).timeZone, days, syncOptions.now));
+    const timeZone = readConfig(env).timeZone;
+    if (path === "/v1/dashboard") {
+      const [data, extra] = await Promise.all([
+        buildDashboard(env.DB, timeZone, days, syncOptions.now),
+        overviewExtra(env.DB, rangeFor(timeZone, days, syncOptions.now)),
+      ]);
+      return json({ ...data, extra });
+    }
+    const name = path.slice("/v1/dashboard/".length);
+    const build = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined;
+    if (!build) return error(404, "not found");
+    const [data, sync] = await Promise.all([build(env.DB, rangeFor(timeZone, days, syncOptions.now)), lastSync(env.DB)]);
+    return json({ ...data, lastSync: sync });
   }
 
   if (path === "/v1/payloads") {
