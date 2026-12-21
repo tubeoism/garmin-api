@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
       - name: Unit tests (export reader, reconciliation, import runner, API client)
@@ -35,7 +35,7 @@ jobs:
           $log = Join-Path $env:LOCALAPPDATA 'GarminApiDesktop\logs\errors.log'
           if (Test-Path $log) { Get-Content $log }
           if ($p.ExitCode -ne 0) { throw "Smoke test failed with exit code $($p.ExitCode)" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: GarminApiDesktop-win-x64
           path: desktop/publish/GarminApiDesktop.exe
