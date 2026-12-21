@@ -1,0 +1,42 @@
+name: Desktop client
+
+on:
+  pull_request:
+    paths: ["desktop/**", "test/fixtures/desktop-import-batch.json", ".github/workflows/desktop.yml"]
+  push:
+    branches: [main]
+    paths: ["desktop/**", "test/fixtures/desktop-import-batch.json", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Unit tests (export reader, reconciliation, import runner, API client)
+        run: dotnet test --project tests/GarminApi.Core.Tests
+      - name: Publish (self-contained, single file, win-x64)
+        run: dotnet publish src/GarminApi.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+      - name: Smoke test (opens every page in both themes, then exits)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish\GarminApiDesktop.exe -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "Smoke test did not finish in 2 minutes" }
+          $log = Join-Path $env:LOCALAPPDATA 'GarminApiDesktop\logs\errors.log'
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed with exit code $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarminApiDesktop-win-x64
+          path: desktop/publish/GarminApiDesktop.exe
+          retention-days: 14

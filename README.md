@@ -116,6 +116,8 @@ theme. The pages read `/v1/dashboard` and `/v1/dashboard/{activities,recovery,da
 ## Read API
 
 All routes except `/health` and the dashboard page need `Authorization: Bearer <ADMIN_TOKEN>`.
+If the optional secret `CLIENT_TOKEN` is set, it is accepted too: it is meant for the desktop client,
+so it can be changed without logging the browser out.
 
 | Method | Path | Query |
 |---|---|---|
@@ -130,6 +132,48 @@ All routes except `/health` and the dashboard page need `Authorization: Bearer <
 | GET | `/v1/payloads` | `source` (required), `from`, `to`, `limit`: raw items of one extra endpoint |
 | GET | `/v1/sync/state` | How far each stream has synced |
 | GET | `/v1/sync/runs` | Last 20 runs with their reports |
+| GET | `/v1/coverage` | Row count and first/last date of every stream |
+| POST | `/v1/import` | Items read from a Garmin account export (see below) |
+| POST | `/v1/import/purge` | Deletes the rows of chosen streams in a date range; needs a typed confirmation |
+
+## Importing a Garmin data export
+
+The Personal API sync reaches back `BACKFILL_DAYS` (90 days by default). Older history can be loaded
+from the account export Garmin emails you (Garmin Connect > Account > Data Management > Export Your
+Data). The [desktop client](desktop/README.md) reads that ZIP on your PC and sends it here.
+
+`POST /v1/import` takes up to 500 items (2 MB) per request:
+
+```json
+{ "batchId": "…", "mode": "fill",
+  "activities": [{ "raw": { … } }], "sleep": [ … ], "hrv": [ … ], "bodyBattery": [ … ],
+  "payloads": [{ "source": "daily_summary", "key": "2020-05-02", "calendarDate": "2020-05-02", "raw": { … } }] }
+```
+
+Each `raw` is in the same JSON shape the Personal API returns, so the same parsers fill the same
+columns and the dashboard reads it unchanged; the original export item is kept under `_export`, and
+`_source` is `"garmin-export"`.
+
+- `mode: "fill"` (default): `INSERT … ON CONFLICT DO NOTHING`. Data already on the server, from the
+  API, always wins; an import only fills activities and days that are empty.
+- `mode: "overwrite"`: the imported item replaces the row with the same key. Rows the request does not
+  name stay as they are, and an activity's stored original file stays linked.
+- A later API sync of a day inside its window replaces that day again, whatever its origin.
+- Payload sources an import may write: `daily_summary`, `weight`, and the export-only
+  `export_training_readiness`, `export_race_predictions`, `export_training_history`,
+  `export_health_status`, `export_vo2max`.
+- Imported activities start with `fit_status = 'pending'`, so the hourly sync downloads their original
+  files and full records through the API, a few per run.
+- Every request is logged in `payloads` with source `import_log` (`/v1/payloads?source=import_log`).
+
+`POST /v1/import/purge` with `{ "streams": ["sleep", "payloads:daily_summary"], "from": "2020-01-01", "to": "2020-12-31", "dryRun": true }`
+returns how many rows each stream holds in that range. Without `dryRun` it deletes them, and only if
+`confirm` is exactly `XOA <from> <to>`. Original files in R2 are not deleted.
+
+## Desktop client (Windows)
+
+[`desktop/`](desktop/README.md) holds a Windows app (.NET 10, WPF, Material Design 3, dark theme
+first) that shows the same data without the web login and imports Garmin data exports.
 
 ## Development
 

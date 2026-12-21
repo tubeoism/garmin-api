@@ -1,0 +1,109 @@
+<UserControl x:Class="GarminApi.Desktop.Views.SyncView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:local="clr-namespace:GarminApi.Desktop">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <ProgressBar Grid.Row="0" Style="{StaticResource MaterialDesignLinearProgressBar}" IsIndeterminate="True"
+                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+
+    <Grid Grid.Row="1" Margin="28,16,28,8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="Đồng bộ" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource Muted}">
+          <Run Text="Máy chủ tự lấy dữ liệu từ Garmin mỗi giờ. Lần chạy gần nhất: " />
+          <Run Text="{Binding LastRun, Mode=OneWay}" />
+        </TextBlock>
+      </StackPanel>
+      <Button Grid.Column="1" Style="{StaticResource MaterialDesignRaisedButton}" VerticalAlignment="Center"
+              Command="{Binding SyncNowCommand}"
+              materialDesign:ButtonProgressAssist.IsIndicatorVisible="{Binding IsSyncing}"
+              materialDesign:ButtonProgressAssist.IsIndeterminate="True"
+              ToolTip="Chạy một lượt đồng bộ ngay, giống lượt tự động mỗi giờ">
+        <StackPanel Orientation="Horizontal">
+          <materialDesign:PackIcon Kind="CloudSyncOutline" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <TextBlock Text="Đồng bộ ngay" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="28,8,28,28">
+        <materialDesign:Card Style="{StaticResource SurfaceCard}"
+                             Visibility="{Binding Error, Converter={StaticResource NotEmptyToVisibility}}">
+          <DockPanel>
+            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="22" Height="22" Margin="0,0,12,0"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+            <Button DockPanel.Dock="Right" Content="Thử lại" Style="{StaticResource MaterialDesignOutlinedButton}"
+                    Command="{Binding RefreshCommand}" />
+            <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          </DockPanel>
+        </materialDesign:Card>
+
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <StackPanel>
+            <TextBlock Text="Dữ liệu trên máy chủ" Style="{StaticResource SectionTitle}" />
+            <DataGrid local:Behaviors.BubbleWheel="True" Style="{StaticResource Grid}" ItemsSource="{Binding Coverage}" AutomationProperties.Name="Dữ liệu trên máy chủ">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Mục" Binding="{Binding Stream, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Số dòng" Binding="{Binding Rows, Mode=OneWay, StringFormat='#,0'}" />
+                <DataGridTextColumn Header="Từ ngày" Binding="{Binding First, Mode=OneWay}" />
+                <DataGridTextColumn Header="Đến ngày" Binding="{Binding Last, Mode=OneWay}" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </materialDesign:Card>
+
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <StackPanel>
+            <TextBlock Text="20 lượt đồng bộ gần nhất" Style="{StaticResource SectionTitle}" />
+            <DataGrid local:Behaviors.BubbleWheel="True" Style="{StaticResource Grid}" ItemsSource="{Binding Runs}" AutomationProperties.Name="Các lượt đồng bộ">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Bắt đầu" Binding="{Binding Started, Mode=OneWay}" />
+                <DataGridTextColumn Header="Cách chạy" Binding="{Binding Trigger, Mode=OneWay}" />
+                <DataGridTemplateColumn Header="Kết quả">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="AlertOutline" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                 Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}"
+                                                 Visibility="{Binding IsProblem, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Lượt gọi Garmin" Binding="{Binding Requests, Mode=OneWay}" />
+                <DataGridTextColumn Header="Chi tiết" Binding="{Binding Details, Mode=OneWay}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </materialDesign:Card>
+
+        <materialDesign:Card Style="{StaticResource SurfaceCard}">
+          <StackPanel>
+            <TextBlock Text="Các lần nạp từ gói dữ liệu" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="Chưa có lần nạp nào." Style="{StaticResource Muted}"
+                       Visibility="{Binding Imports.Count, Converter={StaticResource EnumToVisibility}, ConverterParameter=0}" />
+            <DataGrid local:Behaviors.BubbleWheel="True" Style="{StaticResource Grid}" ItemsSource="{Binding Imports}" AutomationProperties.Name="Các lần nạp">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Lúc" Binding="{Binding When, Mode=OneWay}" />
+                <DataGridTextColumn Header="Kết quả" Binding="{Binding Summary, Mode=OneWay}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </materialDesign:Card>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

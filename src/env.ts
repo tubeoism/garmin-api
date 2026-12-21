@@ -8,6 +8,8 @@ export interface Env {
   GARMIN_PERSONAL_API_KEY?: string;
   /** Secret: bearer token protecting every route except /health. */
   ADMIN_TOKEN?: string;
+  /** Optional secret: a second bearer token for the desktop client, with the same access. */
+  CLIENT_TOKEN?: string;
 
   /** Plain vars (wrangler.jsonc). All optional, defaults in config.ts. */
   GARMIN_BASE_URL?: string;

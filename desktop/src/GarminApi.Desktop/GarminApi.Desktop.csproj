@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the project build (not run) on Linux/macOS, e.g. in CI. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>GarminApi.Desktop</RootNamespace>
+    <AssemblyName>GarminApiDesktop</AssemblyName>
+    <Product>Garmin API Desktop</Product>
+    <Version>0.1.0</Version>
+    <SatelliteResourceLanguages>en;vi</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="MaterialDesignThemes" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GarminApi.Core\GarminApi.Core.csproj" />
+  </ItemGroup>
+</Project>

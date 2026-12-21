@@ -1,0 +1,96 @@
+<UserControl x:Class="GarminApi.Desktop.Views.ActivitiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <ProgressBar Grid.Row="0" Style="{StaticResource MaterialDesignLinearProgressBar}" IsIndeterminate="True"
+                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+
+    <Grid Grid.Row="1" Margin="28,16,28,8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="Hoạt động" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" />
+      </StackPanel>
+      <TextBox Grid.Column="1" Width="240" Margin="0,0,12,0" VerticalAlignment="Center"
+               Style="{StaticResource MaterialDesignOutlinedTextBox}"
+               materialDesign:HintAssist.Hint="Tìm theo tên, loại, ngày"
+               materialDesign:TextFieldAssist.HasLeadingIcon="True"
+               materialDesign:TextFieldAssist.LeadingIcon="Magnify"
+               materialDesign:TextFieldAssist.HasClearButton="True"
+               Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Tìm hoạt động" />
+      <ComboBox Grid.Column="2" Width="160" VerticalAlignment="Center"
+                Style="{StaticResource MaterialDesignOutlinedComboBox}"
+                materialDesign:HintAssist.Hint="Khoảng thời gian"
+                ItemsSource="{Binding DayOptions}" SelectedItem="{Binding Days}"
+                AutomationProperties.Name="Khoảng thời gian (ngày)">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock>
+              <Run Text="{Binding Mode=OneWay}" /><Run Text=" ngày" />
+            </TextBlock>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <materialDesign:Card Grid.Row="2" Style="{StaticResource SurfaceCard}" Margin="28,0,28,12"
+                         Visibility="{Binding Error, Converter={StaticResource NotEmptyToVisibility}}">
+      <DockPanel>
+        <materialDesign:PackIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="22" Height="22" Margin="0,0,12,0"
+                                 Foreground="{DynamicResource MaterialDesign.Brush.ValidationError}" />
+        <Button DockPanel.Dock="Right" Content="Thử lại" Style="{StaticResource MaterialDesignOutlinedButton}"
+                Command="{Binding RefreshCommand}" />
+        <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
+      </DockPanel>
+    </materialDesign:Card>
+
+    <materialDesign:Card Grid.Row="3" Style="{StaticResource SurfaceCard}" Margin="28,0,28,24" Padding="0">
+      <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding View}" AutomationProperties.Name="Danh sách hoạt động"
+                EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Ngày" Binding="{Binding Date, Mode=OneWay}" SortMemberPath="Date" />
+          <DataGridTextColumn Header="Giờ" Binding="{Binding Start, Mode=OneWay}" />
+          <DataGridTextColumn Header="Loại" Binding="{Binding Type, Mode=OneWay}" />
+          <DataGridTextColumn Header="Tên" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+          <DataGridTextColumn Header="Km" Binding="{Binding KmText, Mode=OneWay}" SortMemberPath="Km" />
+          <DataGridTextColumn Header="Thời gian" Binding="{Binding Duration, Mode=OneWay}" />
+          <DataGridTextColumn Header="Pace" Binding="{Binding Pace, Mode=OneWay}" />
+          <DataGridTextColumn Header="HR TB" Binding="{Binding AvgHr, Mode=OneWay, StringFormat=0}" />
+          <DataGridTextColumn Header="HR max" Binding="{Binding MaxHr, Mode=OneWay, StringFormat=0}" />
+          <DataGridTextColumn Header="Leo (m)" Binding="{Binding Elevation, Mode=OneWay, StringFormat=0}" />
+          <DataGridTextColumn Header="kcal" Binding="{Binding Kcal, Mode=OneWay, StringFormat=0}" />
+          <DataGridTextColumn Header="TE hiếu khí / kị khí" Binding="{Binding TrainingEffect, Mode=OneWay}" />
+          <DataGridTextColumn Header="VO2 max" Binding="{Binding Vo2Max, Mode=OneWay, StringFormat=0}" />
+          <DataGridTemplateColumn Header="Nguồn" SortMemberPath="Imported">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" ToolTip="Hoạt động này được nạp từ gói dữ liệu Garmin, không phải từ API">
+                  <materialDesign:PackIcon Kind="ArchiveArrowUpOutline" Width="16" Height="16" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.Secondary}"
+                                           Visibility="{Binding Imported, Converter={StaticResource BoolToVisibility}}" />
+                  <TextBlock Margin="4,0,0,0" VerticalAlignment="Center" Text="Gói xuất"
+                             Visibility="{Binding Imported, Converter={StaticResource BoolToVisibility}}" />
+                  <TextBlock VerticalAlignment="Center" Text="API"
+                             Visibility="{Binding Imported, Converter={StaticResource InverseBoolToVisibility}}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </materialDesign:Card>
+  </Grid>
+</UserControl>

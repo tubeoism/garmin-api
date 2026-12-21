@@ -3,6 +3,7 @@ import { PAGE_HTML } from "../dashboard/page";
 import { isIsoDate } from "../dates";
 import type { Env } from "../env";
 import { buildDashboard } from "./dashboard-data";
+import { ImportError, MAX_IMPORT_BYTES, coverage, importBatch, purge } from "./import";
 import { SECTIONS, lastSync, overviewExtra, rangeFor } from "./sections";
 import { runSync, type RunSyncOptions } from "../sync/runner";
 
@@ -54,12 +55,35 @@ async function safeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
+/**
+ * Every data route takes ADMIN_TOKEN. CLIENT_TOKEN, when set, is accepted too: it is a separate
+ * secret for the desktop client, so it can be changed without touching the browser's token.
+ */
 async function authorized(req: Request, env: Env): Promise<Response | null> {
   if (!env.ADMIN_TOKEN) return error(503, "ADMIN_TOKEN is not configured");
   const header = req.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match?.[1] || !(await safeEqual(match[1], env.ADMIN_TOKEN))) return error(401, "unauthorized");
+  const given = match?.[1];
+  if (!given) return error(401, "unauthorized");
+  const [admin, client] = await Promise.all([
+    safeEqual(given, env.ADMIN_TOKEN),
+    env.CLIENT_TOKEN ? safeEqual(given, env.CLIENT_TOKEN) : Promise.resolve(false),
+  ]);
+  if (!admin && !client) return error(401, "unauthorized");
   return null;
+}
+
+/** Read a JSON body no larger than `limit` bytes. */
+async function readJson(req: Request, limit: number): Promise<unknown> {
+  const declared = Number.parseInt(req.headers.get("content-length") ?? "", 10);
+  if (Number.isFinite(declared) && declared > limit) throw new ImportError(413, `body larger than ${limit} bytes`);
+  const text = await req.text();
+  if (new TextEncoder().encode(text).byteLength > limit) throw new ImportError(413, `body larger than ${limit} bytes`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ImportError(400, "body is not valid JSON");
+  }
 }
 
 interface RangeQuery {
@@ -119,7 +143,24 @@ export async function handleRequest(
     return json(report, report.status === "error" ? 502 : 200);
   }
 
+  if (path === "/v1/import" || path === "/v1/import/purge") {
+    if (req.method !== "POST") return error(405, "use POST");
+    if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      return error(415, "content-type must be application/json");
+    }
+    try {
+      const body = await readJson(req, MAX_IMPORT_BYTES);
+      const now = (syncOptions.now ?? new Date()).toISOString();
+      return json(path === "/v1/import" ? await importBatch(env.DB, body, now) : await purge(env.DB, body, now));
+    } catch (err) {
+      if (err instanceof ImportError) return error(err.status, err.message);
+      throw err;
+    }
+  }
+
   if (req.method !== "GET") return error(405, "method not allowed");
+
+  if (path === "/v1/coverage") return json({ items: await coverage(env.DB) });
 
   if (path === "/v1/activities") {
     const q = readRange(url);
